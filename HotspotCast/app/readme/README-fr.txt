@@ -23,6 +23,7 @@ UTILISATION
 BON À SAVOIR
 
 - Le son est retardé d’environ une seconde : bien pour la musique, inadapté aux vidéos.
+- Les touches de volume du Mac règlent les enceintes pendant la diffusion. Ensuite, le Mac retrouve son propre volume.
 - Après 5 minutes de silence, HotspotCast libère les enceintes. La diffusion reprend dès qu’un son dure plus d’une seconde.
 - La gauche et la droite sont inversées : Sortie > « Inverser gauche et droite ».
 - Les appareils qui exigent un jumelage ou un mot de passe ne sont pas affichés.

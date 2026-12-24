@@ -84,6 +84,11 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .playing: show(L("Playing on %@", name), on: true)
         case .interrupted: show(L("Interrupted, reconnecting …"), on: true)
         case .silence: show(L("Connected, but there is no audio"), on: true)
+        case .volume(let volume):
+            slider.integerValue = volume
+            updatePercentLabel()
+            // Muted on the Mac: keep the volume for the next start
+            if volume > 0 { defaults.set(volume, forKey: "volume") }
         case .ended(let error):
             stream = nil
             show(error ?? L("Off, audio plays on the Mac"), on: false)

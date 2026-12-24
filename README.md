@@ -34,6 +34,7 @@ HomePod update could break it.
 |---|---|
 | `hotspotcast.py` | buffers the audio and sends it with pyatv to both speakers, one channel each, in sync |
 | `app/MenuBar.swift` | menu bar icon with switch, volume slider and output selection |
+| `app/MacVolume.swift` | lets the Mac's volume keys control the speakers |
 | `app/Sender.swift` | runs `hotspotcast.py` and passes commands and events |
 | `app/AudioCapture.swift` | captures the system audio and sends it to a local socket |
 | `app/*.lproj` | texts of the app, see below |
@@ -135,6 +136,10 @@ probably replaced too late. If it grows, a longer `LATENCY_MS` in `hotspotcast.p
 After 5 minutes of silence the speakers are released for other devices. Streaming continues
 when audio plays for more than a second. "Open at Login" and "Start Streaming When Opened" in
 the menu start it automatically. It then waits up to 10 minutes until the speakers are reachable.
+
+While streaming, the Mac's volume keys and its volume slider in the Control Center control the
+speakers, without an extra permission. The Mac gets its own volume back afterwards. This does not
+work if the selected sound output has no adjustable volume, for example many HDMI displays.
 
 The target is selected in the menu under "Output". For a stereo pair, left and right can
 be swapped there. Devices that need pairing or a password are not listed.

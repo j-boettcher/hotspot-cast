@@ -60,7 +60,7 @@ func retry(attempts: Int, delay: Double, isCurrent: @escaping () -> Bool, action
 
 /// A running stream: sender (hotspotcast.py) plus audio capture.
 final class Stream {
-    enum Event { case searching, waiting(forSecond: Bool), connecting, playing, interrupted, silence, paused, ended(error: String?) }
+    enum Event { case searching, waiting(forSecond: Bool), connecting, playing, interrupted, silence, paused, volume(Int), ended(error: String?) }
 
     private let target: String
     private let process: Process
@@ -69,12 +69,15 @@ final class Stream {
     private var unread = Data()
     private var capture: AudioCapture?
     private var captureRestarts = 0
+    private var volume: Int
+    private var macVolume: MacVolume?  // while the Mac is muted
     private var errorText: String?
     private var stopped = false
     private let onEvent: (Event) -> Void
 
     init(target: String, swapSides: Bool, volume: Int, onEvent: @escaping (Event) -> Void) throws {
         self.target = target
+        self.volume = volume
         self.onEvent = onEvent
         process = try senderProcess(["--name=" + target, "--volume", String(volume)] + (swapSides ? ["--swap"] : []))
         process.standardInput = input
@@ -88,7 +91,27 @@ final class Stream {
     }
 
     func setVolume(_ volume: Int) {
+        macVolume?.set(volume)
+        sendVolume(volume)
+    }
+
+    private func sendVolume(_ volume: Int) {
+        self.volume = volume
         try? input.fileHandleForWriting.write(contentsOf: Data("volume \(volume)\n".utf8))
+    }
+
+    /// Only while capturing: before and after that, the Mac itself is audible.
+    private func startCapture() throws {
+        try capture?.start()
+        macVolume = MacVolume(volume: volume) { [weak self] in
+            self?.sendVolume($0)
+            self?.onEvent(.volume($0))
+        }
+    }
+
+    private func restoreMacVolume() {
+        macVolume?.restore()
+        macVolume = nil
     }
 
     /// After sleep, the connections and the capture may be dead without an error.
@@ -101,6 +124,7 @@ final class Stream {
     func stop() {
         guard !stopped else { return }
         stopped = true
+        restoreMacVolume()
         capture?.close()
         capture = nil
         try? input.fileHandleForWriting.close()
@@ -115,8 +139,9 @@ final class Stream {
         retry(attempts: 15, delay: 1, isCurrent: { [weak self] in
             self?.capture != nil && self?.captureRestarts == restart
         }, action: { [weak self] in
+            self?.restoreMacVolume()
             self?.capture?.stop()
-            try self?.capture?.start()
+            try self?.startCapture()
         }, failed: { [weak self] in self?.end("\($0)") })
     }
 
@@ -147,7 +172,7 @@ final class Stream {
                     self?.end(L("No connection to the sender"))
                 }
                 self.capture = capture
-                try capture.start()
+                try startCapture()
             } catch { end("\(error)") }
         case "searching": onEvent(.searching)
         case "waiting": onEvent(.waiting(forSecond: message["code"] == "pair_incomplete"))

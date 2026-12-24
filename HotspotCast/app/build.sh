@@ -11,7 +11,7 @@ set -eu
 setopt pipefail
 cd "${0:A:h}"
 [[ -f build.sh && -f ../hotspotcast.py ]] || { echo "Unexpected folder: $PWD"; exit 1 }
-VERSION=0.7
+VERSION=0.8
 PYTHON=3.12.16
 CERTIFICATE="HotspotCast Signing"
 SIGN_WITH=-  # no certificate
@@ -67,7 +67,7 @@ build() {  # <arm64|x86_64>
 </dict></plist>
 P
   swiftc -O -swift-version 5 -target "$arch-apple-macosx14.4" \
-    main.swift AudioCapture.swift Sender.swift MenuBar.swift Localization.swift -o $contents/MacOS/HotspotCast
+    main.swift AudioCapture.swift MacVolume.swift Sender.swift MenuBar.swift Localization.swift -o $contents/MacOS/HotspotCast
   strip -S $contents/MacOS/HotspotCast
   # Sign the included programs first, then the app as a whole
   find $res/python -type f \( -name '*.so' -o -name '*.dylib' -o -name python3.12 \) -print0 \
