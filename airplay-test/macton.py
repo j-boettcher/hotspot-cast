@@ -16,6 +16,7 @@ from pyatv.settings import MrpTunnel
 from pyatv.storage.memory_storage import MemoryStorage
 
 ORDNER = Path(__file__).resolve().parent
+PROTOKOLL = ORDNER  # in der App: ~/Library/Logs/MacTon
 RATE, RAHMEN = 44100, 4  # Hz, Bytes je Stereo-Abtastwert
 log = logging.getLogger("macton")
 
@@ -224,6 +225,14 @@ async def suche() -> dict[str, list]:
     return gruppiere(await pyatv.scan(asyncio.get_running_loop(), timeout=4))
 
 
+async def liste() -> dict[str, list]:
+    """Wie suche(), wiederholt aber einen leeren Suchlauf: Im WLAN gehen Antworten verloren."""
+    for _ in range(3):
+        if ziele := await suche():
+            return ziele
+    return {}
+
+
 async def finde(args) -> list:
     """Liefert [(Gerät, Kanal)]: zwei Einträge beim Stereopaar, sonst einen mit Kanal None."""
     boxen = (await suche()).get(args.name, [])
@@ -349,8 +358,9 @@ async def main(args) -> None:
     with tempfile.TemporaryDirectory(prefix="macton-") as tmp:
         pfad = os.path.join(tmp, "s")
         server = await asyncio.start_unix_server(empfange, pfad)
-        applog = ORDNER / "aufnahme.log"
-        applog.write_text("")
+        applog = PROTOKOLL / "aufnahme.log"
+        if not APP:
+            applog.write_text("")
         befehl = ["open", "-n", "-g", "--stderr", str(applog), str(ORDNER / "MacTon.app"),
                   "--args", pfad] + (["--lokal"] if args.lokal else [])
         aufgaben = [asyncio.create_task(laut.verteile())]
@@ -360,9 +370,14 @@ async def main(args) -> None:
             if args.probe is None:
                 # Erst den HomePod suchen, damit der Mac nicht umsonst stumm wird
                 # In der App länger suchen: macOS fragt evtl. erst nach dem Netzwerkzugriff
-                for _ in range(15 if APP else 1):
-                    if boxen := await finde(args):
-                        break
+                versuche = 15 if APP else 2
+                for n in range(versuche):
+                    try:
+                        if boxen := await finde(args):
+                            break
+                    except RuntimeError:  # eine Box kann einen Suchlauf auch nur verpasst haben
+                        if n >= 2 or n == versuche - 1:
+                            raise
                     melde("Suche HomePods", "suche")
                 else:
                     raise RuntimeError(f"„{args.name}“ nicht gefunden. Lokales Netzwerk für MacTon erlaubt?"
@@ -421,11 +436,14 @@ if __name__ == "__main__":
     a = p.parse_args()
     APP = a.app
     if a.liste:
-        for name, boxen in asyncio.run(suche()).items():
+        for name, boxen in asyncio.run(liste()).items():
             print(json.dumps({"name": name, "paar": len(boxen) == 2}) if APP else
                   name + (" (Stereopaar)" if len(boxen) == 2 else ""))
         sys.exit()
-    logging.basicConfig(filename=ORDNER / "macton.log", filemode="w", level=logging.INFO,
+    if APP:
+        PROTOKOLL = Path.home() / "Library/Logs/MacTon"
+        PROTOKOLL.mkdir(parents=True, exist_ok=True)
+    logging.basicConfig(filename=PROTOKOLL / "macton.log", filemode="w", level=logging.INFO,
                         format="%(asctime)s %(name)s %(levelname)s %(message)s")
     try:
         asyncio.run(main(a))

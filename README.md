@@ -20,24 +20,31 @@ hängen: Die Zeitsynchronisation (PTP) unterstützt die Schnittstelle `bridge100
 | `test_puffer.py` | Tests für Puffer, Uhrendrift und Gleichlauf, ohne Hardware |
 | `senden.py`, `testton.wav` | einzelne Datei an eine Box senden (Diagnose) |
 
-## Einrichten
+## Bauen
 
-Benötigt macOS 14.4 oder neuer, Python 3.12 und die Xcode Command Line Tools.
+Benötigt die Xcode Command Line Tools und uv (`brew install uv`).
+
+    airplay-test/aufnahme/bauen.sh                 # MacTon.app für diesen Mac
+    airplay-test/aufnahme/bauen.sh --weitergabe    # ZIP-Dateien für andere Macs nach dist/
+
+Python und pyatv sind in der App enthalten, sie läuft ohne diesen Ordner. Die Versionen
+stehen in `aufnahme/pakete-*.txt`. Für Intel sind `cryptography` und `zeroconf` älter,
+weil es neuere dort nicht mehr fertig gibt. Die App ist nicht von Apple beglaubigt.
+
+Beim ersten Einschalten fragt macOS nach der Systemaudio-Aufnahme und eventuell nach
+dem Zugriff aufs lokale Netzwerk, nach jedem Neubau unter Umständen erneut.
+
+Für Tests und den Start im Terminal (`MacTon.command`, `test_puffer.py`):
 
     cd airplay-test
     python3.12 -m venv .venv
     .venv/bin/pip install -r requirements.txt
-    ./aufnahme/bauen.sh
-
-Beim ersten Einschalten fragt macOS nach der Systemaudio-Aufnahme und eventuell nach
-dem Zugriff aufs lokale Netzwerk, nach jedem Neubau der App unter Umständen erneut.
-Wird der Projektordner verschoben, die App neu bauen.
 
 ## Benutzen
 
 `MacTon.app` öffnen, auf das Lautsprecher-Symbol in der Menüleiste klicken und
 einschalten. Dabei als Ausgabe am Mac die **iMac-Lautsprecher** lassen,
-nicht den HomePod wählen. Protokoll: `macton.log`.
+nicht den HomePod wählen. Protokoll: `~/Library/Logs/MacTon/macton.log`.
 
 Wohin der Ton geht, steht im Menü unter „Ausgabe“. Bei einem Stereopaar lassen sich dort
 auch links und rechts tauschen. Geräte, die eine Kopplung oder ein Passwort verlangen,

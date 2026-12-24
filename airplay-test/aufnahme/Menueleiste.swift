@@ -7,16 +7,17 @@ struct Ausgabe: Equatable {
     let paar: Bool
 }
 
-/// Legt einen Aufruf von macton.py im Projektordner an.
+/// Legt einen Aufruf von macton.py mit dem eingebauten Python an.
 func sender(_ argumente: [String]) throws -> Process {
-    guard let ordner = Bundle.main.object(forInfoDictionaryKey: "MacTonOrdner") as? String,
-          FileManager.default.isExecutableFile(atPath: ordner + "/.venv/bin/python"),
-          FileManager.default.fileExists(atPath: ordner + "/macton.py")
-    else { throw Fehler(description: "Projektordner nicht gefunden, bitte neu bauen") }
+    let ordner = Bundle.main.resourcePath ?? ""
+    let python = ordner + "/python/bin/python3.12"
+    guard FileManager.default.isExecutableFile(atPath: python) else {
+        throw Fehler(description: "Die App ist beschädigt, bitte neu laden")
+    }
     let p = Process()
-    p.executableURL = URL(fileURLWithPath: ordner + "/.venv/bin/python")
-    p.arguments = ["-u", ordner + "/macton.py", "--app"] + argumente
-    p.currentDirectoryURL = URL(fileURLWithPath: ordner)
+    p.executableURL = URL(fileURLWithPath: python)
+    // -I: unabhängig von Python-Einstellungen des Benutzers, -B: nichts in die App schreiben
+    p.arguments = ["-I", "-B", "-u", ordner + "/macton.py", "--app"] + argumente
     p.standardError = FileHandle.nullDevice
     return p
 }
