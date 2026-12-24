@@ -3,6 +3,6 @@
 __pycache__/
 *.log
 # created by app/build.sh
-MacTon.app/
+HotspotCast.app/
 .build/
 dist/

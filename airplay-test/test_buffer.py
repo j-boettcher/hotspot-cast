@@ -5,8 +5,8 @@ from types import SimpleNamespace
 
 from pyatv.const import PairingRequirement
 
-import macton
-from macton import FRAME_SIZE, RATE, LiveAudio, SpeakerAudio, Timeline, group_devices, stretch
+import hotspotcast
+from hotspotcast import FRAME_SIZE, RATE, LiveAudio, SpeakerAudio, Timeline, group_devices, stretch
 
 
 async def drift(ppm, seconds=3600):
@@ -92,15 +92,15 @@ async def selection():
 
     async def find(name, *scans, swap=False):
         results[:] = scans
-        return [(d.name, c) for d, c in await macton.find_speakers(SimpleNamespace(name=name, swap=swap))]
+        return [(d.name, c) for d, c in await hotspotcast.find_speakers(SimpleNamespace(name=name, swap=swap))]
 
     async def code(name, *scans):
         try:
             await find(name, *scans)
-        except macton.MacTonError as e:
+        except hotspotcast.HotspotCastError as e:
             return e.code
 
-    original, macton.scan = macton.scan, fake_scan
+    original, hotspotcast.scan = hotspotcast.scan, fake_scan
     try:
         assert await find("P", {"P": pair}) == [("L", 0), ("R", 1)]
         assert await find("P", {"P": pair}, swap=True) == [("L", 1), ("R", 0)]
@@ -109,9 +109,9 @@ async def selection():
         assert await code("P", {"P": pair[:1]}) == "pair_incomplete"
         assert await code(None, {"K": single, "P": pair}) == "no_target"
         results[:] = [{}, {}, {"K": single}]
-        assert await macton.list_outputs() == {"K": single}
+        assert await hotspotcast.list_outputs() == {"K": single}
     finally:
-        macton.scan = original
+        hotspotcast.scan = original
     print("Selection ok")
 
 

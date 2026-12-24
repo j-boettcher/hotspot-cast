@@ -1,24 +1,24 @@
-# MacTon
+# HotspotCast
 
 Streams the Mac's audio live to a HomePod, a HomePod stereo pair or another AirPlay
 speaker (only tested with a stereo pair of HomePod 2).
 
 macOS's own AirPlay fails when the HomePods are connected through the Mac's Internet
 Sharing: its clock synchronisation (PTP) does not support the `bridge100` interface
-(`kAPSNetworkClockError_TimelineIDMismatch`). MacTon avoids this with its own sender.
+(`kAPSNetworkClockError_TimelineIDMismatch`). HotspotCast avoids this with its own sender.
 
 ## Structure (folder `airplay-test`)
 
 | File | Purpose |
 |---|---|
-| `macton.py` | buffers the audio and sends it with pyatv to both speakers, one channel each, in sync |
+| `hotspotcast.py` | buffers the audio and sends it with pyatv to both speakers, one channel each, in sync |
 | `app/MenuBar.swift` | menu bar icon with switch, volume slider and output selection |
-| `app/Sender.swift` | runs `macton.py` and passes commands and events |
+| `app/Sender.swift` | runs `hotspotcast.py` and passes commands and events |
 | `app/AudioCapture.swift` | captures the system audio and sends it to a local socket |
 | `app/de.lproj`, `app/en.lproj` | texts of the app, see below |
-| `app/build.sh` | builds `MacTon.app` and the ZIP files |
-| `app/icon.swift` | draws the app icon `MacTon.icns` |
-| `MacTon.command` | starts MacTon in Terminal with a level meter (diagnostics) |
+| `app/build.sh` | builds `HotspotCast.app` and the ZIP files |
+| `app/icon.swift` | draws the app icon `HotspotCast.icns` |
+| `HotspotCast.command` | starts HotspotCast in Terminal with a level meter (diagnostics) |
 | `test_buffer.py` | tests without hardware: buffer, clock drift, sync, output selection |
 | `send_file.py`, `test_tone.wav` | send a single file to one speaker (diagnostics) |
 
@@ -26,7 +26,7 @@ Sharing: its clock synchronisation (PTP) does not support the `bridge100` interf
 
 Requires the Xcode Command Line Tools and uv (`brew install uv`).
 
-    airplay-test/app/build.sh           # MacTon.app for this Mac
+    airplay-test/app/build.sh           # HotspotCast.app for this Mac
     airplay-test/app/build.sh --dist    # ZIP files for other Macs, to dist/
 
 The app contains Python and pyatv and runs without this folder. The versions are pinned
@@ -36,7 +36,7 @@ are no newer prebuilt versions. The app is not notarized by Apple.
 macOS asks for permission to record system audio and possibly for local network access
 when streaming is turned on for the first time, and may do so again after every build.
 
-For the tests and for use in Terminal (`MacTon.command`, `test_buffer.py`):
+For the tests and for use in Terminal (`HotspotCast.command`, `test_buffer.py`):
 
     cd airplay-test
     python3.12 -m venv .venv
@@ -44,9 +44,9 @@ For the tests and for use in Terminal (`MacTon.command`, `test_buffer.py`):
 
 ## Use
 
-Open `MacTon.app`, click the speaker icon in the menu bar and turn on the switch. Keep
+Open `HotspotCast.app`, click the speaker icon in the menu bar and turn on the switch. Keep
 the Mac's own speakers selected as sound output, not the HomePod.
-Log file: `~/Library/Logs/MacTon/macton.log`.
+Log file: `~/Library/Logs/HotspotCast/hotspotcast.log`.
 
 The target is selected in the menu under "Output". For a stereo pair, left and right can
 be swapped there. Devices that need pairing or a password are not listed.

@@ -1,4 +1,4 @@
-"""MacTon: streams the Mac's audio live to a HomePod, a stereo pair or another AirPlay speaker.
+"""HotspotCast: streams the Mac's audio live to a HomePod, a stereo pair or another AirPlay speaker.
 
 Works around macOS's own AirPlay, whose clock synchronisation fails when the speakers are
 connected through Internet Sharing (bridge100). Press Ctrl-C to quit.
@@ -16,14 +16,14 @@ from pyatv.settings import MrpTunnel
 from pyatv.storage.memory_storage import MemoryStorage
 
 ROOT = Path(__file__).resolve().parent
-LOG_DIR = ROOT  # ~/Library/Logs/MacTon when started by the app
+LOG_DIR = ROOT  # ~/Library/Logs/HotspotCast when started by the app
 RATE, FRAME_SIZE = 44100, 4  # Hz, bytes per stereo frame
 PACKET_FRAMES = 352
 APP_MODE = False  # started by the menu bar app: report events as JSON lines
-log = logging.getLogger("macton")
+log = logging.getLogger("hotspotcast")
 
 
-class MacTonError(Exception):
+class HotspotCastError(Exception):
     """Error with a code that the app translates into the user's language."""
 
     def __init__(self, code: str, text: str):
@@ -245,14 +245,14 @@ async def find_speakers(args) -> list:
     if args.name is None and len(outputs) == 1:
         args.name = next(iter(outputs))
     if args.name is None and outputs:
-        raise MacTonError("no_target", "Several outputs found, choose one with --name: "
+        raise HotspotCastError("no_target", "Several outputs found, choose one with --name: "
                           + ", ".join(outputs))
     speakers = outputs.get(args.name, [])
     if len(speakers) == 2:
         # The pair does not reliably activate its partner itself: feed both individually
         return list(zip(speakers, (1, 0) if args.swap else (0, 1)))
     if speakers and speakers[0].get_service(Protocol.AirPlay).properties.get("tsm") == "2":
-        raise MacTonError("pair_incomplete", f'Only one speaker of the stereo pair "{args.name}" is reachable')
+        raise HotspotCastError("pair_incomplete", f'Only one speaker of the stereo pair "{args.name}" is reachable')
     return [(device, None) for device in speakers[:1]]
 
 
@@ -317,7 +317,7 @@ async def stream_to(device, source: SpeakerAudio, volume: Volume) -> None:
 async def stream(timeline: Timeline, args, volume: Volume, speakers=None) -> None:
     speakers = speakers or await find_speakers(args)
     if not speakers:
-        raise MacTonError("not_found", f'"{args.name}" not found on the network')
+        raise HotspotCastError("not_found", f'"{args.name}" not found on the network')
     timeline.reset()
     timeline.speakers = len(speakers)
     try:
@@ -357,11 +357,11 @@ async def wait_for_speakers(args) -> list:
         try:
             if speakers := await find_speakers(args):
                 return speakers
-        except MacTonError as e:  # a speaker may simply have missed one scan
+        except HotspotCastError as e:  # a speaker may simply have missed one scan
             if e.code != "pair_incomplete" or n >= 2:
                 raise
         report("searching", "Searching for speakers ...")
-    raise MacTonError("not_found", f'"{args.name}" not found on the network' if args.name
+    raise HotspotCastError("not_found", f'"{args.name}" not found on the network' if args.name
                       else "No AirPlay speakers found")
 
 
@@ -385,7 +385,7 @@ async def main(args) -> None:
             finished.set()
             writer.close()
 
-    with tempfile.TemporaryDirectory(prefix="macton-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="hotspotcast-") as tmp:
         path = os.path.join(tmp, "s")
         server = await asyncio.start_unix_server(receive, path)
         capture_log = LOG_DIR / "capture.log"
@@ -400,12 +400,12 @@ async def main(args) -> None:
             else:
                 print("Press Ctrl-C to quit.", flush=True)
                 capture_log.write_text("")
-                subprocess.run(["open", "-n", "-g", "--stderr", str(capture_log), str(ROOT / "MacTon.app"),
+                subprocess.run(["open", "-n", "-g", "--stderr", str(capture_log), str(ROOT / "HotspotCast.app"),
                                 "--args", path] + (["--local"] if args.local else []), check=True)
             try:
                 await asyncio.wait_for(connected.wait(), 15)
             except asyncio.TimeoutError:
-                raise MacTonError("capture", "Audio capture does not start"
+                raise HotspotCastError("capture", "Audio capture does not start"
                                   + ("" if APP_MODE else ": " + capture_log.read_text()))
             end = asyncio.create_task(finished.wait())
             tasks.append(end)
@@ -425,7 +425,7 @@ async def main(args) -> None:
                 tasks.append(sending)
                 await asyncio.wait({sending, end}, return_when=asyncio.FIRST_COMPLETED)
                 if end.done():
-                    raise MacTonError("capture", "Audio capture ended"
+                    raise HotspotCastError("capture", "Audio capture ended"
                                       + ("" if APP_MODE else ": " + capture_log.read_text()))
                 log.warning("Streaming interrupted", exc_info=sending.exception())
                 audio.streaming = False
@@ -457,9 +457,9 @@ if __name__ == "__main__":
                   output + (" (stereo pair)" if len(members) == 2 else ""))
         sys.exit()
     if APP_MODE:
-        LOG_DIR = Path.home() / "Library/Logs/MacTon"
+        LOG_DIR = Path.home() / "Library/Logs/HotspotCast"
         LOG_DIR.mkdir(parents=True, exist_ok=True)
-    logging.basicConfig(filename=LOG_DIR / "macton.log", filemode="w", level=logging.INFO,
+    logging.basicConfig(filename=LOG_DIR / "hotspotcast.log", filemode="w", level=logging.INFO,
                         format="%(asctime)s %(name)s %(levelname)s %(message)s")
     try:
         asyncio.run(main(arguments))

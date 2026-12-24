@@ -1,4 +1,4 @@
-// Runs the bundled macton.py and feeds it with the captured audio.
+// Runs the bundled hotspotcast.py and feeds it with the captured audio.
 import Foundation
 
 struct Output: Equatable {
@@ -6,17 +6,17 @@ struct Output: Equatable {
     let isPair: Bool
 }
 
-/// Prepares a call of macton.py with the bundled Python.
+/// Prepares a call of hotspotcast.py with the bundled Python.
 func senderProcess(_ arguments: [String]) throws -> Process {
     let resources = Bundle.main.resourcePath ?? ""
     let python = resources + "/python/bin/python3.12"
     guard FileManager.default.isExecutableFile(atPath: python) else {
-        throw MacTonError(description: L("The app is damaged, please download it again"))
+        throw HotspotCastError(description: L("The app is damaged, please download it again"))
     }
     let process = Process()
     process.executableURL = URL(fileURLWithPath: python)
     // -I: ignore the user's Python settings, -B: do not write into the app
-    process.arguments = ["-I", "-B", "-u", resources + "/macton.py", "--app"] + arguments
+    process.arguments = ["-I", "-B", "-u", resources + "/hotspotcast.py", "--app"] + arguments
     process.standardError = FileHandle.nullDevice
     return process
 }
@@ -45,7 +45,7 @@ func searchOutputs(_ completion: @escaping ([Output]?) -> Void) {
     }
 }
 
-/// A running stream: sender (macton.py) plus audio capture.
+/// A running stream: sender (hotspotcast.py) plus audio capture.
 final class Stream {
     enum Event { case searching, playing, interrupted, silence, ended(error: String?) }
 
@@ -129,7 +129,7 @@ final class Stream {
         case "silence": onEvent(.silence)
         case "error":
             switch message["code"] {
-            case "not_found": errorText = L("“%@” not found. Is local network access allowed for MacTon?", target)
+            case "not_found": errorText = L("“%@” not found. Is local network access allowed for HotspotCast?", target)
             case "pair_incomplete": errorText = L("Only one speaker of the stereo pair is reachable")
             case "capture": errorText = L("The audio capture has failed")
             default: errorText = L("Streaming has failed, see the log")

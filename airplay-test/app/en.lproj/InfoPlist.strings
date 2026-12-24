@@ -1,2 +1,2 @@
-"NSAudioCaptureUsageDescription" = "MacTon streams your Mac's audio to your AirPlay speakers. Nothing is stored.";
-"NSLocalNetworkUsageDescription" = "MacTon looks for your AirPlay speakers and streams the audio to them.";
+"NSAudioCaptureUsageDescription" = "HotspotCast streams your Mac's audio to your AirPlay speakers. Nothing is stored.";
+"NSLocalNetworkUsageDescription" = "HotspotCast looks for your AirPlay speakers and streams the audio to them.";

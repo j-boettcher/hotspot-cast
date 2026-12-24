@@ -28,7 +28,7 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         defaults.register(defaults: ["volume": 30])
         slider.integerValue = defaults.integer(forKey: "volume")
-        statusItem.autosaveName = "MacTon"
+        statusItem.autosaveName = "HotspotCast"
         statusItem.menu = makeMenu()
         show(L("Off, audio plays on the Mac"), on: false)
         updateOutputMenu()
@@ -99,7 +99,7 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if outputs.count == 1 {
                 select(outputs[0].name, start: true)
             } else if outputs.isEmpty {
-                show(L("No speakers found. Is local network access allowed for MacTon?"), on: false)
+                show(L("No speakers found. Is local network access allowed for HotspotCast?"), on: false)
             } else {
                 show(L("Please choose a speaker under “Output”"), on: false)
             }
@@ -167,7 +167,7 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusLabel.stringValue = text
         toggle.state = on ? .on : .off
         statusItem.button?.image = icon(on: on)
-        statusItem.button?.toolTip = "MacTon: " + text
+        statusItem.button?.toolTip = "HotspotCast: " + text
     }
 
     private func updatePercentLabel() { percentLabel.stringValue = L("%d%%", slider.integerValue) }
@@ -196,12 +196,12 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return true
         }
         image.isTemplate = true
-        image.accessibilityDescription = on ? L("MacTon, on") : L("MacTon, off")
+        image.accessibilityDescription = on ? L("HotspotCast, on") : L("HotspotCast, off")
         return image
     }
 
     func makeMenu() -> NSMenu {
-        let title = NSTextField(labelWithString: "MacTon")
+        let title = NSTextField(labelWithString: "HotspotCast")
         title.font = .systemFont(ofSize: 13, weight: .semibold)
         statusLabel.font = .systemFont(ofSize: 11)
         statusLabel.textColor = .secondaryLabelColor
@@ -251,7 +251,7 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         outputItem.submenu = outputMenu
         menu.addItem(outputItem)
         menu.addItem(.separator())
-        menu.addItem(withTitle: L("Quit MacTon"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: L("Quit HotspotCast"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         return menu
     }
 }

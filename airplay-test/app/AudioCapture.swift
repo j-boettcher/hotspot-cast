@@ -1,8 +1,8 @@
 // Captures the Mac's system audio and sends it as PCM (44.1 kHz, 16 bit, stereo,
 // little endian) to a local Unix socket.
 //
-// Without arguments MacTon is a menu bar app (MenuBar.swift) that starts the sender itself.
-// Started by macton.py in Terminal: MacTon <socket path> [--local]
+// Without arguments HotspotCast is a menu bar app (MenuBar.swift) that starts the sender itself.
+// Started by hotspotcast.py in Terminal: HotspotCast <socket path> [--local]
 //   --local  also play the audio on the Mac (muted there otherwise)
 import AppKit
 import AVFoundation
@@ -11,12 +11,12 @@ import CoreAudio
 func logMessage(_ text: String) { FileHandle.standardError.write(Data((text + "\n").utf8)) }
 
 /// Error with a message that is shown to the user.
-struct MacTonError: Error, CustomStringConvertible { let description: String }
+struct HotspotCastError: Error, CustomStringConvertible { let description: String }
 
 func check(_ status: OSStatus, _ step: String) throws {
     guard status != noErr else { return }
     logMessage("\(step) failed: \(status)")
-    throw MacTonError(description: L("Audio capture could not start (error %d)", Int(status)))
+    throw HotspotCastError(description: L("Audio capture could not start (error %d)", Int(status)))
 }
 
 func readProperty<T>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector, _ initial: T) throws -> T {
@@ -34,7 +34,7 @@ final class AudioCapture {
     private let socket: Int32
     private let playLocally: Bool
     private let onDisconnect: () -> Void
-    private let queue = DispatchQueue(label: "macton.audio", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "hotspotcast.audio", qos: .userInteractive)
     private var tap = AudioObjectID(kAudioObjectUnknown)
     private var device = AudioObjectID(kAudioObjectUnknown)
     private var ioProc: AudioDeviceIOProcID?
@@ -53,7 +53,7 @@ final class AudioCapture {
         let uid = try readProperty(output, kAudioDevicePropertyDeviceUID, "" as CFString) as String
 
         let description = CATapDescription(stereoGlobalTapButExcludeProcesses: [])
-        description.name = "MacTon"
+        description.name = "HotspotCast"
         description.isPrivate = true
         description.muteBehavior = playLocally ? .unmuted : .mutedWhenTapped
         try check(AudioHardwareCreateProcessTap(description, &tap), "Creating the tap")
@@ -61,11 +61,11 @@ final class AudioCapture {
         var streamFormat = try readProperty(tap, kAudioTapPropertyFormat, AudioStreamBasicDescription())
         guard let sourceFormat = AVAudioFormat(streamDescription: &streamFormat),
               let converter = AVAudioConverter(from: sourceFormat, to: targetFormat)
-        else { throw MacTonError(description: L("Audio format not supported")) }
+        else { throw HotspotCastError(description: L("Audio format not supported")) }
 
         let configuration: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "MacTon",
-            kAudioAggregateDeviceUIDKey: "macton-" + UUID().uuidString,
+            kAudioAggregateDeviceNameKey: "HotspotCast",
+            kAudioAggregateDeviceUIDKey: "hotspotcast-" + UUID().uuidString,
             kAudioAggregateDeviceMainSubDeviceKey: uid,
             kAudioAggregateDeviceIsPrivateKey: true,
             kAudioAggregateDeviceIsStackedKey: false,
@@ -143,7 +143,7 @@ final class AudioCapture {
 }
 
 func connectToSender(_ path: String) throws -> Int32 {
-    let failure = MacTonError(description: L("No connection to the sender"))
+    let failure = HotspotCastError(description: L("No connection to the sender"))
     let fd = socket(AF_UNIX, SOCK_STREAM, 0)
     var address = sockaddr_un()
     address.sun_family = sa_family_t(AF_UNIX)

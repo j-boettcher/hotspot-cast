@@ -8,7 +8,7 @@
 "Searching …" = "Suche …";
 "No speakers found" = "Keine Lautsprecher gefunden";
 "Swap Left and Right" = "Links und rechts tauschen";
-"Quit MacTon" = "MacTon beenden";
+"Quit HotspotCast" = "HotspotCast beenden";
 
 /* Status */
 "Off, audio plays on the Mac" = "Aus, Ton kommt vom Mac";
@@ -21,8 +21,8 @@
 "Please choose a speaker under “Output”" = "Bitte unter „Ausgabe“ einen Lautsprecher wählen";
 
 /* Errors */
-"“%@” not found. Is local network access allowed for MacTon?" = "„%@“ nicht gefunden. Lokales Netzwerk für MacTon erlaubt?";
-"No speakers found. Is local network access allowed for MacTon?" = "Keine Lautsprecher gefunden. Lokales Netzwerk für MacTon erlaubt?";
+"“%@” not found. Is local network access allowed for HotspotCast?" = "„%@“ nicht gefunden. Lokales Netzwerk für HotspotCast erlaubt?";
+"No speakers found. Is local network access allowed for HotspotCast?" = "Keine Lautsprecher gefunden. Lokales Netzwerk für HotspotCast erlaubt?";
 "Only one speaker of the stereo pair is reachable" = "Vom Stereopaar ist nur eine Box erreichbar";
 "The audio capture has failed" = "Die Tonaufnahme ist fehlgeschlagen";
 "Audio capture could not start (error %d)" = "Tonaufnahme startet nicht (Fehler %d)";
@@ -33,7 +33,7 @@
 "The app is damaged, please download it again" = "Die App ist beschädigt, bitte neu laden";
 
 /* Accessibility */
-"MacTon, on" = "MacTon, ein";
-"MacTon, off" = "MacTon, aus";
+"HotspotCast, on" = "HotspotCast, ein";
+"HotspotCast, off" = "HotspotCast, aus";
 "Stream to the speakers" = "An die Lautsprecher übertragen";
 "Speaker volume" = "Lautstärke der Lautsprecher";
