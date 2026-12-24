@@ -2,11 +2,54 @@
 // Startet beim Einschalten macton.py und liefert ihm den aufgenommenen Ton.
 import AppKit
 
+struct Ausgabe: Equatable {
+    let name: String
+    let paar: Bool
+}
+
+/// Legt einen Aufruf von macton.py im Projektordner an.
+func sender(_ argumente: [String]) throws -> Process {
+    guard let ordner = Bundle.main.object(forInfoDictionaryKey: "MacTonOrdner") as? String,
+          FileManager.default.isExecutableFile(atPath: ordner + "/.venv/bin/python"),
+          FileManager.default.fileExists(atPath: ordner + "/macton.py")
+    else { throw Fehler(description: "Projektordner nicht gefunden, bitte neu bauen") }
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: ordner + "/.venv/bin/python")
+    p.arguments = ["-u", ordner + "/macton.py", "--app"] + argumente
+    p.currentDirectoryURL = URL(fileURLWithPath: ordner)
+    p.standardError = FileHandle.nullDevice
+    return p
+}
+
+/// Sucht im Hintergrund nach Ausgaben. nil bedeutet, dass die Suche fehlschlug.
+func sucheAusgaben(_ fertig: @escaping ([Ausgabe]?) -> Void) {
+    DispatchQueue.global().async {
+        var gefunden: [Ausgabe]?
+        if let p = try? sender(["--liste"]) {
+            let aus = Pipe()
+            p.standardInput = FileHandle.nullDevice
+            p.standardOutput = aus
+            if (try? p.run()) != nil {
+                let daten = aus.fileHandleForReading.readDataToEndOfFile()
+                p.waitUntilExit()
+                if p.terminationStatus == 0 {
+                    gefunden = daten.split(separator: 10).compactMap {
+                        guard let j = try? JSONSerialization.jsonObject(with: $0) as? [String: Any],
+                              let name = j["name"] as? String else { return nil }
+                        return Ausgabe(name: name, paar: j["paar"] as? Bool ?? false)
+                    }
+                }
+            }
+        }
+        DispatchQueue.main.async { fertig(gefunden) }
+    }
+}
+
 /// Eine laufende Übertragung: Sender (macton.py) plus Aufnahme.
 final class Uebertragung {
     enum Ereignis { case suche, spielt, unterbrochen, stille, ende(fehler: String?) }
 
-    private let prozess = Process()
+    private let prozess: Process
     private let eingang = Pipe()
     private let ausgang = Pipe()
     private var rest = Data()
@@ -15,18 +58,12 @@ final class Uebertragung {
     private var gestoppt = false
     private let melder: (Ereignis) -> Void
 
-    init(lautstaerke: Int, melder: @escaping (Ereignis) -> Void) throws {
+    init(ziel: String, tauschen: Bool, lautstaerke: Int, melder: @escaping (Ereignis) -> Void) throws {
         self.melder = melder
-        guard let ordner = Bundle.main.object(forInfoDictionaryKey: "MacTonOrdner") as? String,
-              FileManager.default.isExecutableFile(atPath: ordner + "/.venv/bin/python"),
-              FileManager.default.fileExists(atPath: ordner + "/macton.py")
-        else { throw Fehler(description: "Projektordner nicht gefunden, bitte neu bauen") }
-        prozess.executableURL = URL(fileURLWithPath: ordner + "/.venv/bin/python")
-        prozess.arguments = ["-u", ordner + "/macton.py", "--app", "--lautstaerke", String(lautstaerke)]
-        prozess.currentDirectoryURL = URL(fileURLWithPath: ordner)
+        prozess = try sender(["--name=" + ziel, "--lautstaerke", String(lautstaerke)]
+                             + (tauschen ? ["--tauschen"] : []))
         prozess.standardInput = eingang
         prozess.standardOutput = ausgang
-        prozess.standardError = FileHandle.nullDevice
         ausgang.fileHandleForReading.readabilityHandler = { [weak self] h in
             let d = h.availableData
             if d.isEmpty { h.readabilityHandler = nil }
@@ -94,13 +131,29 @@ final class Uebertragung {
     }
 }
 
-final class Menueleiste: NSObject, NSApplicationDelegate {
+final class Menueleiste: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let eintrag = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let schalter = NSSwitch()
     private let status = NSTextField(wrappingLabelWithString: "")
     private let regler = NSSlider(value: 30, minValue: 0, maxValue: 100, target: nil, action: nil)
     private let prozent = NSTextField(labelWithString: "")
     private var uebertragung: Uebertragung?
+    private let ausgabeEintrag = NSMenuItem(title: "Ausgabe", action: nil, keyEquivalent: "")
+    private let ausgabeMenue = NSMenu()
+    private var ausgaben: [Ausgabe] = []
+    private var sucht = false
+    private var nachWahlEinschalten = false
+    private let ablage = UserDefaults.standard
+
+    private var ziel: String? {
+        get { ablage.string(forKey: "ziel") }
+        set { ablage.set(newValue, forKey: "ziel") }
+    }
+    /// Namen der Paare, bei denen links und rechts vertauscht sind
+    private var getauscht: [String] {
+        get { ablage.stringArray(forKey: "getauscht") ?? [] }
+        set { ablage.set(newValue, forKey: "getauscht") }
+    }
 
     func applicationDidFinishLaunching(_ n: Notification) {
         UserDefaults.standard.register(defaults: ["lautstaerke": 30])
@@ -109,6 +162,8 @@ final class Menueleiste: NSObject, NSApplicationDelegate {
         eintrag.menu = baueMenue()
         zeige("Aus, Ton kommt vom Mac", an: false)
         lautstaerkeAnzeigen()
+        zeigeAusgaben()
+        sucheNeu()
         beobachteAusgabe { [weak self] in self?.uebertragung?.ausgabeGewechselt() }
         if CommandLine.arguments.contains("--an") { schalte(an: true) }
     }
@@ -128,23 +183,98 @@ final class Menueleiste: NSObject, NSApplicationDelegate {
     private func schalte(an: Bool) {
         uebertragung?.stoppe()
         uebertragung = nil
+        nachWahlEinschalten = false
         guard an else { zeige("Aus, Ton kommt vom Mac", an: false); return }
+        guard let ziel else {
+            // Noch nichts gewählt: Gibt es nur eine Ausgabe, wird sie nach der Suche genommen
+            nachWahlEinschalten = true
+            zeige("Suche Ausgaben …", an: true)
+            sucheNeu()
+            return
+        }
         zeige("Verbinde …", an: true)
         do {
-            uebertragung = try Uebertragung(lautstaerke: regler.integerValue) { [weak self] e in self?.melde(e) }
+            uebertragung = try Uebertragung(ziel: ziel, tauschen: getauscht.contains(ziel),
+                                            lautstaerke: regler.integerValue) { [weak self] e in self?.melde(e) }
         } catch { zeige("\(error)", an: false) }
     }
 
     private func melde(_ e: Uebertragung.Ereignis) {
         switch e {
-        case .suche: zeige("Suche „Wohnzimmer“. Netzwerkzugriff erlauben, falls macOS fragt.", an: true)
-        case .spielt: zeige("Spielt auf Wohnzimmer", an: true)
+        case .suche: zeige("Suche „\(ziel ?? "")“. Netzwerkzugriff erlauben, falls macOS fragt.", an: true)
+        case .spielt: zeige("Spielt auf \(ziel ?? "")", an: true)
         case .unterbrochen: zeige("Unterbrochen, verbinde neu …", an: true)
         case .stille: zeige("Verbunden, aber es kommt kein Ton an", an: true)
         case .ende(let fehler):
             uebertragung = nil
             zeige(fehler ?? "Aus, Ton kommt vom Mac", an: false)
         }
+    }
+
+    // MARK: Ausgabe wählen
+
+    func menuWillOpen(_ menu: NSMenu) { sucheNeu() }
+
+    private func sucheNeu() {
+        guard !sucht else { return }
+        sucht = true
+        zeigeAusgaben()
+        sucheAusgaben { [weak self] gefunden in
+            guard let self else { return }
+            sucht = false
+            if let gefunden { ausgaben = gefunden }
+            zeigeAusgaben()
+            guard nachWahlEinschalten else { return }
+            nachWahlEinschalten = false
+            if ausgaben.count == 1 { waehle(ausgaben[0].name, einschalten: true) }
+            else if ausgaben.isEmpty { zeige("Keine Ausgabe gefunden. Lokales Netzwerk für MacTon erlaubt?", an: false) }
+            else { zeige("Bitte unter „Ausgabe“ ein Ziel wählen", an: false) }
+        }
+    }
+
+    private func waehle(_ name: String, einschalten: Bool) {
+        ziel = name
+        zeigeAusgaben()
+        if einschalten || uebertragung != nil || nachWahlEinschalten { schalte(an: true) }
+    }
+
+    @objc private func ausgabeGewaehlt(_ e: NSMenuItem) {
+        guard let name = e.representedObject as? String, name != ziel else { return }
+        waehle(name, einschalten: false)
+    }
+
+    @objc private func seitenTauschen() {
+        guard let ziel else { return }
+        if getauscht.contains(ziel) { getauscht.removeAll { $0 == ziel } } else { getauscht.append(ziel) }
+        zeigeAusgaben()
+        if uebertragung != nil { schalte(an: true) }
+    }
+
+    func zeigeAusgaben() {
+        ausgabeEintrag.title = "Ausgabe: " + (ziel ?? "nicht gewählt")
+        ausgabeMenue.removeAllItems()
+        ausgabeMenue.autoenablesItems = false
+        for a in ausgaben {
+            let e = NSMenuItem(title: a.name + (a.paar ? " (Stereopaar)" : ""),
+                               action: #selector(ausgabeGewaehlt(_:)), keyEquivalent: "")
+            e.target = self
+            e.representedObject = a.name
+            e.state = a.name == ziel ? .on : .off
+            ausgabeMenue.addItem(e)
+        }
+        func hinweis(_ text: String) {
+            let e = NSMenuItem(title: text, action: nil, keyEquivalent: "")
+            e.isEnabled = false
+            ausgabeMenue.addItem(e)
+        }
+        if let ziel, !sucht, !ausgaben.contains(where: { $0.name == ziel }) { hinweis("\(ziel) (nicht gefunden)") }
+        if sucht { hinweis("Suche …") } else if ausgaben.isEmpty { hinweis("Keine Ausgabe gefunden") }
+        ausgabeMenue.addItem(.separator())
+        let t = NSMenuItem(title: "Links und rechts tauschen", action: #selector(seitenTauschen), keyEquivalent: "")
+        t.target = self
+        t.isEnabled = ausgaben.contains { $0.name == ziel && $0.paar }
+        t.state = ziel.map(getauscht.contains) == true ? .on : .off
+        ausgabeMenue.addItem(t)
     }
 
     // MARK: Anzeige
@@ -230,6 +360,10 @@ final class Menueleiste: NSObject, NSApplicationDelegate {
         let menue = NSMenu()
         menue.addItem(kopf)
         menue.addItem(.separator())
+        ausgabeEintrag.submenu = ausgabeMenue
+        menue.addItem(ausgabeEintrag)
+        menue.addItem(.separator())
+        menue.delegate = self
         menue.addItem(withTitle: "MacTon beenden", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         return menue
     }

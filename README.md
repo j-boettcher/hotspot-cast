@@ -1,6 +1,7 @@
 # MacTon
 
-Überträgt den Ton des Mac live an ein HomePod-Stereopaar.
+Überträgt den Ton des Mac live an einen HomePod, ein HomePod-Stereopaar oder andere
+AirPlay-Lautsprecher (getestet nur mit einem Stereopaar aus HomePod 2).
 
 Das AirPlay von macOS scheitert, wenn die HomePods an der Internetfreigabe des Mac
 hängen: Die Zeitsynchronisation (PTP) unterstützt die Schnittstelle `bridge100` nicht
@@ -36,4 +37,8 @@ Wird der Projektordner verschoben, die App neu bauen.
 
 `MacTon.app` öffnen, auf das Lautsprecher-Symbol in der Menüleiste klicken und
 einschalten. Dabei als Ausgabe am Mac die **iMac-Lautsprecher** lassen,
-nicht „Wohnzimmer“ wählen. Protokoll: `macton.log`.
+nicht den HomePod wählen. Protokoll: `macton.log`.
+
+Wohin der Ton geht, steht im Menü unter „Ausgabe“. Bei einem Stereopaar lassen sich dort
+auch links und rechts tauschen. Geräte, die eine Kopplung oder ein Passwort verlangen,
+erscheinen nicht.

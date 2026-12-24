@@ -42,11 +42,25 @@ async def synchron():
     assert max(bild[0].values()) == 29999 and ton.luecken == 0
     print("Zwei Boxen synchron ok")
 
+def gruppen():
+    """Geräteliste: Paar zusammenfassen, Gekoppeltes und Passwortgeschütztes weglassen."""
+    from pyatv.const import PairingRequirement as P
+    from macton import gruppiere
+    def g(name, id, pairing=P.NotNeeded, pw=False, **p):
+        d = SimpleNamespace(pairing=pairing, requires_password=pw, properties=p)
+        return SimpleNamespace(name=name, identifier=id, get_service=lambda _: d)
+    r = gruppiere([g("Wohnzimmer", "52", gpn="Wohnzimmer", tsid="X"), g("Wohnzimmer (2)", "8E", gpn="Wohnzimmer", tsid="X"),
+                   g("Küche", "1"), g("Küche", "2"), g("iMac", "3", P.Unsupported), g("Bad", "4", pw=True)])
+    assert {k: [b.identifier for b in v] for k, v in r.items()} == {"Küche": ["1"], "Küche (2)": ["2"], "Wohnzimmer": ["8E", "52"]}
+    assert gruppiere([]) == {}
+    print("Geräteliste ok")
+
 def fall(p): asyncio.run(drift(p, 1200 if p == 0 else 3600))
 
 if __name__ == "__main__":
     from concurrent.futures import ProcessPoolExecutor
     asyncio.run(rest())
     asyncio.run(synchron())
+    gruppen()
     with ProcessPoolExecutor(3) as pool:
         list(pool.map(fall, (-300, 0, 300)))

@@ -7,7 +7,7 @@ import argparse, array, asyncio, json, logging, os, subprocess, sys, tempfile
 from pathlib import Path
 
 import pyatv
-from pyatv.const import Protocol
+from pyatv.const import PairingRequirement, Protocol
 from pyatv.interface import MediaMetadata
 from pyatv.protocols import raop
 from pyatv.protocols.raop.audio_source import AudioSource
@@ -196,24 +196,43 @@ async def _send_audio(self, source, *args, **kwargs):
 StreamClient.send_audio = _send_audio
 
 
+def gruppiere(geraete) -> dict[str, list]:
+    """Nutzbare Ausgaben nach Namen. Ein Stereopaar ist ein Eintrag mit zwei Geräten."""
+    ziele = {}
+    for g in geraete:
+        airplay, dienst = g.get_service(Protocol.AirPlay), g.get_service(Protocol.RAOP)
+        # Geräte mit Kopplung oder Passwort (Macs, manche Apple TV) werden nicht unterstützt
+        if not airplay or not dienst or dienst.pairing != PairingRequirement.NotNeeded \
+                or dienst.requires_password or airplay.requires_password:
+            continue
+        p = airplay.properties
+        if p.get("tsid") and p.get("gpn"):
+            ziele.setdefault((p["gpn"], p["tsid"]), []).append(g)
+        else:
+            ziele.setdefault((g.name, g.identifier), []).append(g)
+    ergebnis = {}
+    for (name, _), boxen in sorted(ziele.items(), key=lambda z: z[0]):
+        eindeutig, n = name, 2
+        while eindeutig in ergebnis:
+            eindeutig, n = f"{name} ({n})", n + 1
+        # Welche Box links steht, verrät das Netz nicht: feste Reihenfolge, per --tauschen umkehrbar
+        ergebnis[eindeutig] = sorted(boxen, key=lambda g: g.identifier or "", reverse=True)
+    return ergebnis
+
+
+async def suche() -> dict[str, list]:
+    return gruppiere(await pyatv.scan(asyncio.get_running_loop(), timeout=4))
+
+
 async def finde(args) -> list:
     """Liefert [(Gerät, Kanal)]: zwei Einträge beim Stereopaar, sonst einen mit Kanal None."""
-    loop = asyncio.get_running_loop()
-    geraete = await pyatv.scan(loop, timeout=4)
-    boxen = []
-    for g in geraete:
-        dienst = g.get_service(Protocol.AirPlay)
-        if dienst and g.get_service(Protocol.RAOP):
-            boxen.append((g, dienst.properties))
-    paar = [(g, p) for g, p in boxen if p.get("gpn") == args.name and p.get("tsid")]
-    if len({p["tsid"] for _, p in paar}) == 1 and len(paar) == 2:
+    boxen = (await suche()).get(args.name, [])
+    if len(boxen) == 2:
         # Das Paar aktiviert seinen Partner nicht zuverlässig selbst: beide einzeln beliefern
-        paar.sort(key=lambda x: (str(x[0].address) == args.rechts, str(x[0].address)))
-        kanaele = (1, 0) if args.tauschen else (0, 1)
-        return [(g, k) for (g, _), k in zip(paar, kanaele)]
-    if paar:
+        return list(zip(boxen, (1, 0) if args.tauschen else (0, 1)))
+    if boxen and (boxen[0].get_service(Protocol.AirPlay).properties.get("tsm") == "2"):
         raise RuntimeError(f"Vom Stereopaar „{args.name}“ ist nur eine Box erreichbar")
-    return [(g, None) for g, _ in boxen if g.name == args.name][:1]
+    return [(g, None) for g in boxen[:1]]
 
 
 class Lautstaerke:
@@ -391,8 +410,8 @@ async def main(args) -> None:
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--name", default="Wohnzimmer", help="Name des HomePod oder Paars")
-    p.add_argument("--rechts", default="192.168.2.8", metavar="IP", help="Adresse der rechten Box")
+    p.add_argument("--name", default="Wohnzimmer", help="Name der Ausgabe, siehe --liste")
+    p.add_argument("--liste", action="store_true", help="gefundene Ausgaben anzeigen")
     p.add_argument("--tauschen", action="store_true", help="links und rechts vertauschen")
     p.add_argument("--lautstaerke", type=float, help="0-100, sonst unverändert")
     p.add_argument("--lokal", action="store_true", help="Ton auch auf dem Mac ausgeben")
@@ -401,6 +420,11 @@ if __name__ == "__main__":
     p.add_argument("--app", action="store_true", help=argparse.SUPPRESS)
     a = p.parse_args()
     APP = a.app
+    if a.liste:
+        for name, boxen in asyncio.run(suche()).items():
+            print(json.dumps({"name": name, "paar": len(boxen) == 2}) if APP else
+                  name + (" (Stereopaar)" if len(boxen) == 2 else ""))
+        sys.exit()
     logging.basicConfig(filename=ORDNER / "macton.log", filemode="w", level=logging.INFO,
                         format="%(asctime)s %(name)s %(levelname)s %(message)s")
     try:
