@@ -11,7 +11,7 @@ set -eu
 setopt pipefail
 cd "${0:A:h}"
 [[ -f build.sh && -f ../hotspotcast.py ]] || { echo "Unexpected folder: $PWD"; exit 1 }
-VERSION=0.9
+VERSION=0.9.1
 PYTHON=3.12.16
 CERTIFICATE="HotspotCast Signing"
 SIGN_WITH=-  # no certificate

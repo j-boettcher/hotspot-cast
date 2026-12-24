@@ -394,9 +394,11 @@ async def read_commands(volume: Volume, wake: asyncio.Event, main_task: asyncio.
     await asyncio.get_running_loop().connect_read_pipe(
         lambda: asyncio.StreamReaderProtocol(reader), sys.stdin)
     while line := await reader.readline():
-        words = line.decode().split()
+        words = line.decode(errors="replace").split()
         try:
-            if len(words) == 2 and words[0] == "volume":
+            if words[:1] == ["log"]:
+                log.info("App: %s", " ".join(words[1:])[:500])
+            elif len(words) == 2 and words[0] == "volume":
                 volume.set(float(words[1]))
             elif words == ["wake"]:
                 wake.set()
@@ -587,13 +589,15 @@ async def main(args) -> None:
             end = asyncio.create_task(finished.wait())
             tasks.append(end)
             if args.probe is not None:
-                peak = 0
+                peak, started = 0, time.monotonic()
+                before = audio.received
                 for _ in range(round(args.probe * 10)):
                     await asyncio.sleep(0.1)
                     samples = array.array("h", bytes(audio.buffer))
                     peak = max(peak, max(samples, default=0), -min(samples, default=0))
                     audio.buffer.clear()
-                print(f"Captured {audio.received} frames in {args.probe:g} s, peak level {peak}")
+                seconds, captured = time.monotonic() - started, (audio.received - before) / RATE
+                print(f"Captured {captured:.2f} s of audio in {seconds:.2f} s, peak level {peak}")
                 return
             tasks.append(asyncio.create_task(monitor(audio)))
             await keep_streaming(timeline, args, volume, speakers, end, wake)

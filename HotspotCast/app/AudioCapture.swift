@@ -9,7 +9,13 @@ import AppKit
 import AVFoundation
 import CoreAudio
 
-func logMessage(_ text: String) { FileHandle.standardError.write(Data((text + "\n").utf8)) }
+/// Receives the messages as well while streaming, to put them into the log of hotspotcast.py. Main thread only.
+var logReceiver: ((String) -> Void)?
+
+func logMessage(_ text: String) {
+    FileHandle.standardError.write(Data((text + "\n").utf8))
+    if Thread.isMainThread { logReceiver?(text) } else { DispatchQueue.main.async { logReceiver?(text) } }
+}
 
 /// Error with a message that is shown to the user.
 struct HotspotCastError: Error, CustomStringConvertible { let description: String }
@@ -40,6 +46,12 @@ final class AudioCapture {
     private var description: CATapDescription?
     private var processListener: AudioObjectPropertyListenerBlock?
     private let queue = DispatchQueue(label: "hotspotcast.audio", qos: .userInteractive)
+    /// Writes to the socket. The capture itself must never wait for the sender, or macOS discards audio.
+    private let writer = DispatchQueue(label: "hotspotcast.writer", qos: .userInteractive)
+    private let pendingLock = NSLock()
+    private var pendingBytes = 0
+    private static let maximumPending = 10 * 44100 * 4  // 10 s
+    private var nextSampleTime: Float64?  // on `queue`
     private var tap = AudioObjectID(kAudioObjectUnknown)
     private var device = AudioObjectID(kAudioObjectUnknown)
     private var ioProc: AudioDeviceIOProcID?
@@ -84,7 +96,8 @@ final class AudioCapture {
         ]
         try check(AudioHardwareCreateAggregateDevice(configuration as CFDictionary, &device),
                   "Creating the capture device")
-        try check(AudioDeviceCreateIOProcIDWithBlock(&ioProc, device, queue) { [weak self] _, input, _, _, _ in
+        try check(AudioDeviceCreateIOProcIDWithBlock(&ioProc, device, queue) { [weak self] _, input, time, _, _ in
+            self?.checkForLoss(time.pointee, input, sourceFormat)
             self?.process(input, sourceFormat, converter)
         }, "Preparing the capture")
         try check(AudioDeviceStart(device, ioProc), "Starting the capture")
@@ -102,6 +115,7 @@ final class AudioCapture {
         }
         if tap != kAudioObjectUnknown { AudioHardwareDestroyProcessTap(tap) }
         ioProc = nil
+        queue.sync { nextSampleTime = nil }
         device = AudioObjectID(kAudioObjectUnknown)
         tap = AudioObjectID(kAudioObjectUnknown)
     }
@@ -128,7 +142,20 @@ final class AudioCapture {
         shutdown(socket, SHUT_RDWR)
         stop()
         queue.sync {}
+        writer.sync {}
         Darwin.close(socket)
+    }
+
+    /// The capture time continues without a jump unless macOS has skipped audio.
+    private func checkForLoss(_ time: AudioTimeStamp, _ list: UnsafePointer<AudioBufferList>, _ format: AVAudioFormat) {
+        guard time.mFlags.contains(.sampleTimeValid),
+              let buffer = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: list)).last else { return }
+        if let expected = nextSampleTime, abs(time.mSampleTime - expected) > 1 {
+            let ms = Int(((time.mSampleTime - expected) * 1000 / format.sampleRate).rounded())
+            logMessage("macOS skipped \(ms) ms of audio")
+        }
+        let bytesPerFrame = format.streamDescription.pointee.mBytesPerFrame
+        nextSampleTime = time.mSampleTime + Float64(buffer.mDataByteSize / bytesPerFrame)
     }
 
     private func process(_ list: UnsafePointer<AudioBufferList>, _ sourceFormat: AVAudioFormat,
@@ -158,10 +185,25 @@ final class AudioCapture {
     }
 
     private func send(_ samples: UnsafePointer<Int16>, byteCount: Int) {
-        var remaining = byteCount
-        var pointer = UnsafeRawPointer(samples)
+        guard byteCount > 0 else { return }
+        let pending = pendingLock.withLock { pendingBytes }
+        guard pending + byteCount <= Self.maximumPending else {
+            logMessage("The sender does not respond, audio discarded")
+            return
+        }
+        pendingLock.withLock { pendingBytes += byteCount }
+        let data = Data(bytes: samples, count: byteCount)
+        writer.async { [self] in
+            data.withUnsafeBytes { write($0) }
+            pendingLock.withLock { pendingBytes -= byteCount }
+        }
+    }
+
+    private func write(_ data: UnsafeRawBufferPointer) {
+        var remaining = data.count
+        guard var pointer = data.baseAddress else { return }
         while remaining > 0 {
-            let written = write(socket, pointer, remaining)
+            let written = Darwin.write(socket, pointer, remaining)
             if written < 0 && errno == EINTR { continue }
             if written <= 0 { DispatchQueue.main.async(execute: onDisconnect); return }
             remaining -= written

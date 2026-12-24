@@ -92,6 +92,14 @@ final class Stream {
             DispatchQueue.main.async { self?.read(data) }
         }
         try process.run()
+        logReceiver = { [weak self] in self?.log($0) }
+    }
+
+    /// Adds a message of the app to the log of hotspotcast.py.
+    private func log(_ text: String) {
+        guard !stopped else { return }
+        let line = text.replacingOccurrences(of: "\n", with: " ")
+        try? input.fileHandleForWriting.write(contentsOf: Data("log \(line)\n".utf8))
     }
 
     func setVolume(_ volume: Int) {
@@ -151,6 +159,7 @@ final class Stream {
 
     private func end(_ error: String?) {
         guard !stopped else { return }
+        if let error { log(error) }
         stop()
         onEvent(.ended(error: error))
     }
