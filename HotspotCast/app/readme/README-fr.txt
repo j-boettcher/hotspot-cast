@@ -1,0 +1,32 @@
+﻿HotspotCast
+===========
+
+Diffuse en direct le son de votre Mac sur un HomePod, une paire stéréo de HomePod ou une autre enceinte AirPlay. Utile lorsque la fonction AirPlay de macOS échoue, par exemple parce que les enceintes sont connectées via le partage Internet du Mac.
+
+Nécessite macOS 14.4 ou une version ultérieure. « AppleSilicon » est destiné aux Mac équipés d’une puce M, « Intel » aux Mac plus anciens (voir menu Pomme > À propos de ce Mac).
+
+
+INSTALLATION
+
+1. Faites glisser HotspotCast dans le dossier Applications, puis ouvrez-le.
+2. macOS indique qu’il ne peut pas vérifier l’app, car elle n’est pas notariée par Apple. Ne l’ouvrez que si vous faites confiance à sa source : Réglages Système > Confidentialité et sécurité > tout en bas « Ouvrir quand même ».
+3. Une icône d’enceinte apparaît en haut à droite dans la barre des menus.
+
+
+UTILISATION
+
+1. Cliquez sur l’icône et activez l’interrupteur. macOS demande l’accès au réseau local et à l’enregistrement des sons du système. Autorisez les deux. Rien n’est enregistré.
+2. Si vous avez plusieurs enceintes, choisissez-en une sous « Sortie ».
+3. Laissez les haut-parleurs du Mac sélectionnés comme sortie audio. Le son du Mac est coupé pendant la diffusion.
+
+
+BON À SAVOIR
+
+- Le son est retardé d’environ 2 secondes : bien pour la musique, inadapté aux vidéos.
+- La gauche et la droite sont inversées : Sortie > « Inverser gauche et droite ».
+- Les appareils qui exigent un jumelage ou un mot de passe ne sont pas affichés.
+- Testé avec une paire stéréo de HomePod 2 et un iMac M1. La version Intel a été créée, mais pas encore testée.
+- Journal en cas de problème : ~/Library/Logs/HotspotCast/hotspotcast.log
+- Code source, nouvelles versions et signalement d’erreurs : https://github.com/j-boettcher/hotspot-cast
+
+HotspotCast est un logiciel libre sous licence MIT (voir LICENSE). Il contient Python, pyatv et d’autres bibliothèques libres. Leurs licences se trouvent dans l’app sous Contents/Resources/python/lib/python3.12.

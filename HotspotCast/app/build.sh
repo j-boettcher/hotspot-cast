@@ -8,7 +8,7 @@ set -eu
 setopt pipefail
 cd "${0:A:h}"
 [[ -f build.sh && -f ../hotspotcast.py ]] || { echo "Unexpected folder: $PWD"; exit 1 }
-VERSION=0.6
+VERSION=0.6.1
 PYTHON=3.12.16
 
 # Builds ../.build/work/HotspotCast.app. Only fixed paths below ../.build are ever deleted.
@@ -83,7 +83,7 @@ if [[ "${1:-}" == --dist ]]; then
     rm -rf ../.build/dist
     mkdir -p ../.build/dist/HotspotCast
     mv ../.build/work/HotspotCast.app ../.build/dist/HotspotCast/
-    cp README.txt ../../LICENSE ../.build/dist/HotspotCast/
+    cp readme/README-*.txt ../../LICENSE ../.build/dist/HotspotCast/
     ditto -c -k --keepParent ../.build/dist/HotspotCast "../dist/HotspotCast-$VERSION-$name.zip"
   done
   ls -lh ../dist

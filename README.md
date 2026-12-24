@@ -14,8 +14,7 @@ Sharing: its clock synchronisation (PTP) does not support the `bridge100` interf
 ## Download
 
 Ready-made ZIP files are on the [releases page](https://github.com/j-boettcher/hotspot-cast/releases).
-The app is available in six languages (see [Languages](#languages)), the included instructions
-in English and German. The Intel version is untested.
+The app and the included instructions are available in six languages (see [Languages](#languages)). The Intel version is untested.
 
 ## Tested with
 
@@ -36,6 +35,7 @@ HomePod update could break it.
 | `app/Sender.swift` | runs `hotspotcast.py` and passes commands and events |
 | `app/AudioCapture.swift` | captures the system audio and sends it to a local socket |
 | `app/*.lproj` | texts of the app, see below |
+| `app/readme` | instructions for the ZIP files, one file per language |
 | `app/build.sh` | builds `HotspotCast.app` and the ZIP files |
 | `app/icon.swift` | draws the app icon `HotspotCast.icns` |
 | `HotspotCast.command` | starts HotspotCast in Terminal with a level meter (diagnostics) |
