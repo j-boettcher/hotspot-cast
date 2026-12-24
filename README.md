@@ -56,3 +56,8 @@ be swapped there. Devices that need pairing or a password are not listed.
 The app is shown in German if macOS runs in German, otherwise in English. The English
 texts are in the code as `L("…")`, the German ones in `app/de.lproj`. The build fails if
 a translation is missing (`app/check_translations.py`).
+
+## License
+
+MIT, see [LICENSE](LICENSE). The built app also contains Python, pyatv and other
+libraries, which have their own licenses.
