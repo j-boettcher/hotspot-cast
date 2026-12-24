@@ -16,6 +16,16 @@ Sharing: its clock synchronisation (PTP) does not support the `bridge100` interf
 Ready-made ZIP files are on the [releases page](https://github.com/j-boettcher/hotspot-cast/releases).
 They include instructions in English and German. The Intel version is untested.
 
+## Tested with
+
+| | Version |
+|---|---|
+| HomePod (2nd generation), stereo pair | software 27.3.1 |
+| iMac (M1) | macOS 27.3.1 |
+
+As of December 2026. Apple does not officially support this way of streaming, so a
+HomePod update could break it.
+
 ## Structure (folder `HotspotCast`)
 
 | File | Purpose |
