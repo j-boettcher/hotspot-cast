@@ -3,6 +3,8 @@
 Streams the Mac's audio live to a HomePod, a HomePod stereo pair or another AirPlay
 speaker (only tested with a stereo pair of HomePod 2).
 
+<img src="docs/menu.png" width="350" alt="HotspotCast menu with on/off switch, volume slider and output selection">
+
 macOS's own AirPlay fails when the HomePods are connected through the Mac's Internet
 Sharing: its clock synchronisation (PTP) does not support the `bridge100` interface
 (`kAPSNetworkClockError_TimelineIDMismatch`). HotspotCast avoids this with its own sender.
