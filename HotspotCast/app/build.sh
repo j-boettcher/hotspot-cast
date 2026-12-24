@@ -3,13 +3,21 @@
 #   ./build.sh          for this Mac, to ../HotspotCast.app
 #   ./build.sh --dist   ZIP files for Apple silicon and Intel Macs, to ../dist
 # Requires the Xcode Command Line Tools and uv (brew install uv).
-# macOS may ask for the permissions again after every build.
+#
+# macOS ties the permissions to the signature. Without a certificate, it asks again after every
+# build. To avoid that, create a self-signed certificate of the type "Code Signing" with the name
+# "HotspotCast Signing" in Keychain Access. Builds for this Mac then use it. The ZIP files do not.
 set -eu
 setopt pipefail
 cd "${0:A:h}"
 [[ -f build.sh && -f ../hotspotcast.py ]] || { echo "Unexpected folder: $PWD"; exit 1 }
 VERSION=0.7
 PYTHON=3.12.16
+CERTIFICATE="HotspotCast Signing"
+SIGN_WITH=-  # no certificate
+if [[ "${1:-}" != --dist ]] && security find-identity -p codesigning | grep -F "\"$CERTIFICATE\"" >/dev/null; then
+  SIGN_WITH=$CERTIFICATE
+fi
 
 # Builds ../.build/work/HotspotCast.app. Only fixed paths below ../.build are ever deleted.
 build() {  # <arm64|x86_64>
@@ -63,8 +71,8 @@ P
   strip -S $contents/MacOS/HotspotCast
   # Sign the included programs first, then the app as a whole
   find $res/python -type f \( -name '*.so' -o -name '*.dylib' -o -name python3.12 \) -print0 \
-    | xargs -0 codesign --force --sign - 2>&1 | { grep -v 'replacing existing signature' || true }
-  codesign --force --sign - ../.build/work/HotspotCast.app
+    | xargs -0 codesign --force --sign "$SIGN_WITH" 2>&1 | { grep -v 'replacing existing signature' || true }
+  codesign --force --sign "$SIGN_WITH" ../.build/work/HotspotCast.app
   codesign --verify --deep --strict ../.build/work/HotspotCast.app
   if /usr/bin/grep -rlaF "$HOME/" ../.build/work/HotspotCast.app; then
     echo "The app contains paths of this Mac (see above)"; exit 1
@@ -92,4 +100,9 @@ else
   rm -rf ../HotspotCast.app
   mv ../.build/work/HotspotCast.app ../HotspotCast.app
   echo "Built: ${PWD:h}/HotspotCast.app"
+  if [[ $SIGN_WITH == - ]]; then
+    echo "Signed without a certificate: macOS will ask for the permissions again"
+  else
+    echo "Signed with \"$SIGN_WITH\""
+  fi
 fi
