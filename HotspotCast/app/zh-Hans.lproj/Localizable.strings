@@ -12,6 +12,10 @@
 "Checked apps play on the Mac" = "勾选的 App 在 Mac 上播放";
 "System Sounds" = "系统声音";
 "Apps appear here once they use audio" = "App 使用声音后会显示在这里";
+"Delay" = "延迟";
+"Short (good Wi-Fi only)" = "短（仅限 Wi-Fi 良好时）";
+"Normal" = "正常";
+"Stable (weak Wi-Fi)" = "稳定（Wi-Fi 较弱时）";
 "Show Log" = "显示日志";
 "Quit HotspotCast" = "退出 HotspotCast";
 "Open at Login" = "登录时打开";

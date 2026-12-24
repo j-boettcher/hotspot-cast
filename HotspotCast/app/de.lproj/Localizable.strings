@@ -12,6 +12,10 @@
 "Checked apps play on the Mac" = "Apps mit Häkchen spielen auf dem Mac";
 "System Sounds" = "Systemtöne";
 "Apps appear here once they use audio" = "Apps erscheinen hier, sobald sie Ton nutzen";
+"Delay" = "Verzögerung";
+"Short (good Wi-Fi only)" = "Kurz (nur bei gutem WLAN)";
+"Normal" = "Normal";
+"Stable (weak Wi-Fi)" = "Stabil (bei schwachem WLAN)";
 "Show Log" = "Protokoll anzeigen";
 "Quit HotspotCast" = "HotspotCast beenden";
 "Open at Login" = "Beim Anmelden öffnen";

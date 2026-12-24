@@ -132,7 +132,7 @@ To check the signature, run this command. It should show `Authority=HotspotCast 
 Open `HotspotCast.app`, click the speaker icon in the menu bar and turn on the switch. Keep
 the Mac's own speakers selected as sound output, not the HomePod.
 "Show Log" in the menu opens the log file, `~/Library/Logs/HotspotCast/hotspotcast.log`. `late` counts lost Wi-Fi packets that were
-probably replaced too late. If it grows, a longer `LATENCY_MS` in `hotspotcast.py` helps.
+probably replaced too late. If it grows, choose a longer delay.
 
 After 5 minutes of silence the speakers are released for other devices. Streaming continues
 when audio plays for more than a second. "Open at Login" and "Start Streaming When Opened" in
@@ -145,6 +145,9 @@ work if the selected sound output has no adjustable volume, for example many HDM
 Apps checked under "Exclude Apps" keep playing on the Mac, for example alert sounds or calls. They
 use the Mac's volume, which is the same as that of the speakers while streaming. An app is listed
 once it has used audio.
+
+"Delay" in the menu sets how much time there is to replace lost Wi-Fi packets: Short (about
+0.75 s in total), Normal (1 s) or Stable (1.75 s). Changing it interrupts the audio briefly.
 
 The target is selected in the menu under "Output". For a stereo pair, left and right can
 be swapped there. Devices that need pairing or a password are not listed.

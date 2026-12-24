@@ -12,6 +12,10 @@
 "Checked apps play on the Mac" = "Отмеченные приложения звучат на Mac";
 "System Sounds" = "Системные звуки";
 "Apps appear here once they use audio" = "Приложения появляются здесь, когда используют звук";
+"Delay" = "Задержка";
+"Short (good Wi-Fi only)" = "Короткая (только при хорошем Wi-Fi)";
+"Normal" = "Обычная";
+"Stable (weak Wi-Fi)" = "Стабильная (при слабом Wi-Fi)";
 "Show Log" = "Показать журнал";
 "Quit HotspotCast" = "Завершить HotspotCast";
 "Open at Login" = "Открывать при входе";

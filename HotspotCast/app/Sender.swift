@@ -76,13 +76,14 @@ final class Stream {
     var excludedApps: Set<String> { didSet { capture?.excludedApps = excludedApps } }
     private let onEvent: (Event) -> Void
 
-    init(target: String, swapSides: Bool, volume: Int, excludedApps: Set<String>,
+    init(target: String, swapSides: Bool, latency: Int, volume: Int, excludedApps: Set<String>,
          onEvent: @escaping (Event) -> Void) throws {
         self.target = target
         self.volume = volume
         self.excludedApps = excludedApps
         self.onEvent = onEvent
-        process = try senderProcess(["--name=" + target, "--volume", String(volume)] + (swapSides ? ["--swap"] : []))
+        process = try senderProcess(["--name=" + target, "--volume", String(volume),
+                                      "--latency", String(latency)] + (swapSides ? ["--swap"] : []))
         process.standardInput = input
         process.standardOutput = output
         output.fileHandleForReading.readabilityHandler = { [weak self] handle in

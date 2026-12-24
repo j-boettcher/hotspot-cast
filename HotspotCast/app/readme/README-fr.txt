@@ -23,6 +23,7 @@ UTILISATION
 BON À SAVOIR
 
 - Le son est retardé d’environ une seconde : bien pour la musique, inadapté aux vidéos.
+- Coupures ou grésillements : Délai > « Stable ». Le son est alors retardé d’un peu moins de 2 secondes.
 - Les touches de volume du Mac règlent les enceintes pendant la diffusion. Ensuite, le Mac retrouve son propre volume.
 - « Exclure des apps » : les apps et les sons du système cochés sont lus sur le Mac au lieu des enceintes.
 - Après 5 minutes de silence, HotspotCast libère les enceintes. La diffusion reprend dès qu’un son dure plus d’une seconde.

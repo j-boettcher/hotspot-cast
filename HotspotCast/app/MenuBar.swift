@@ -12,6 +12,7 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItem
     private let outputMenu = NSMenu()
     private let excludeItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let excludeMenu = NSMenu()
+    private let delayMenu = NSMenu()
     private let loginItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let autoStartItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private var stream: Stream?
@@ -37,7 +38,7 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItem
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        defaults.register(defaults: ["volume": 30])
+        defaults.register(defaults: ["volume": 30, "latency": Self.normalLatency])
         slider.integerValue = defaults.integer(forKey: "volume")
         statusItem.autosaveName = "HotspotCast"
         statusItem.menu = makeMenu()
@@ -77,7 +78,7 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItem
         show(L("Connecting …"), on: true)
         do {
             stream = try Stream(target: target, swapSides: swappedPairs.contains(target),
-                                volume: slider.integerValue,
+                                latency: defaults.integer(forKey: "latency"), volume: slider.integerValue,
                                 excludedApps: Set(excludedApps)) { [weak self] in self?.handle($0) }
         } catch { show("\(error)", on: false) }
     }
@@ -170,6 +171,31 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItem
         addNote(L("Apps appear here once they use audio"))
     }
 
+    // MARK: Delay
+
+    /// Milliseconds from sending to playing. The more, the more time to replace lost Wi-Fi packets.
+    /// The buffer of hotspotcast.py adds another 250 ms.
+    private static let shortLatency = 500, normalLatency = 750, stableLatency = 1500
+
+    @objc private func delaySelected(_ item: NSMenuItem) {
+        guard item.tag != defaults.integer(forKey: "latency") else { return }
+        defaults.set(item.tag, forKey: "latency")
+        updateDelayMenu()
+        if stream != nil { turn(on: true) }  // applies to new connections only
+    }
+
+    func updateDelayMenu() {
+        delayMenu.removeAllItems()
+        for (title, latency) in [(L("Short (good Wi-Fi only)"), Self.shortLatency), (L("Normal"), Self.normalLatency),
+                                 (L("Stable (weak Wi-Fi)"), Self.stableLatency)] {
+            let item = NSMenuItem(title: title, action: #selector(delaySelected(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = latency
+            item.state = latency == defaults.integer(forKey: "latency") ? .on : .off
+            delayMenu.addItem(item)
+        }
+    }
+
     // MARK: Log
 
     /// Written by hotspotcast.py
@@ -188,6 +214,7 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItem
     func menuWillOpen(_ menu: NSMenu) {
         updateStartItems()
         updateExcludeMenu()
+        updateDelayMenu()
         search()
     }
 
@@ -367,6 +394,9 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItem
         excludeMenu.userInterfaceLayoutDirection = layoutDirection
         updateExcludeMenu()
         menu.addItem(excludeItem)
+        delayMenu.userInterfaceLayoutDirection = layoutDirection
+        updateDelayMenu()
+        menu.addItem(withTitle: L("Delay"), action: nil, keyEquivalent: "").submenu = delayMenu
         menu.addItem(.separator())
         loginItem.title = L("Open at Login")
         loginItem.action = #selector(toggleLogin)
