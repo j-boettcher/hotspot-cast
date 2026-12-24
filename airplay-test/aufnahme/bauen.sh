@@ -6,13 +6,15 @@ ZIEL="${PWD:h}/MacTon.app"
 BAU=$(mktemp -d)
 trap 'rm -rf "$BAU"' EXIT
 A="$BAU/MacTon.app/Contents"
-mkdir -p "$A/MacOS"
+mkdir -p "$A/MacOS" "$A/Resources"
+cp MacTon.icns "$A/Resources/"
 cat > "$A/Info.plist" <<'P'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>MacTon</string>
 <key>CFBundleIdentifier</key><string>local.macton</string>
+<key>CFBundleIconFile</key><string>MacTon</string>
 <key>CFBundleName</key><string>MacTon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>

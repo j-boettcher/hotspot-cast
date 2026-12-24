@@ -13,6 +13,7 @@ hängen: Die Zeitsynchronisation (PTP) unterstützt die Schnittstelle `bridge100
 | `aufnahme/Menueleiste.swift` | Symbol in der Menüleiste mit Ein/Aus und Lautstärke, startet `macton.py` |
 | `aufnahme/Aufnahme.swift` | greift den Systemton ab und schickt ihn an einen lokalen Socket |
 | `macton.py` | puffert den Ton und sendet ihn per pyatv an beide Boxen, je einen Kanal, synchron |
+| `aufnahme/icon.swift` | zeichnet das App-Icon `MacTon.icns` |
 | `MacTon.app` | die fertige App, erzeugt von `aufnahme/bauen.sh` |
 | `MacTon.command` | Start im Terminal, mit Pegelanzeige (Diagnose) |
 | `test_puffer.py` | Tests für Puffer, Uhrendrift und Gleichlauf, ohne Hardware |
