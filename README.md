@@ -10,9 +10,11 @@ hängen: Die Zeitsynchronisation (PTP) unterstützt die Schnittstelle `bridge100
 
 | Datei | Aufgabe |
 |---|---|
-| `aufnahme/MacTon.swift` | greift den Systemton ab und schickt ihn an einen lokalen Socket |
+| `aufnahme/Menueleiste.swift` | Symbol in der Menüleiste mit Ein/Aus und Lautstärke, startet `macton.py` |
+| `aufnahme/Aufnahme.swift` | greift den Systemton ab und schickt ihn an einen lokalen Socket |
 | `macton.py` | puffert den Ton und sendet ihn per pyatv an beide Boxen, je einen Kanal, synchron |
-| `MacTon.command` | Start per Doppelklick |
+| `MacTon.app` | die fertige App, erzeugt von `aufnahme/bauen.sh` |
+| `MacTon.command` | Start im Terminal, mit Pegelanzeige (Diagnose) |
 | `test_puffer.py` | Tests für Puffer, Uhrendrift und Gleichlauf, ohne Hardware |
 | `senden.py`, `testton.wav` | einzelne Datei an eine Box senden (Diagnose) |
 
@@ -25,10 +27,12 @@ Benötigt macOS 14.4 oder neuer, Python 3.12 und die Xcode Command Line Tools.
     .venv/bin/pip install -r requirements.txt
     ./aufnahme/bauen.sh
 
-Beim ersten Start fragt macOS nach der Berechtigung zur Systemaudio-Aufnahme,
-nach jedem Neubau der App erneut.
+Beim ersten Einschalten fragt macOS nach der Systemaudio-Aufnahme und eventuell nach
+dem Zugriff aufs lokale Netzwerk, nach jedem Neubau der App unter Umständen erneut.
+Wird der Projektordner verschoben, die App neu bauen.
 
 ## Benutzen
 
-`MacTon.command` starten und als Ausgabe am Mac die **iMac-Lautsprecher** lassen,
-nicht „Wohnzimmer“ wählen. Beenden mit Ctrl-C. Optionen: `macton.py --help`.
+`MacTon.app` öffnen, auf das Lautsprecher-Symbol in der Menüleiste klicken und
+einschalten. Dabei als Ausgabe am Mac die **iMac-Lautsprecher** lassen,
+nicht „Wohnzimmer“ wählen. Protokoll: `macton.log`.

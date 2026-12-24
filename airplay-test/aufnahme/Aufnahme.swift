@@ -1,6 +1,7 @@
 // MacTon: greift den Systemton des Mac ab und schickt ihn als PCM
 // (44,1 kHz, 16 Bit, Stereo, little endian) an einen lokalen Unix-Socket.
-// Aufruf: MacTon <Socket-Pfad> [--lokal]
+// Ohne Argumente: Menüleisten-App (Menueleiste.swift), die den Sender selbst startet.
+// Aufruf durch macton.py im Terminal: MacTon <Socket-Pfad> [--lokal]
 //   --lokal  Ton zusätzlich auf dem Mac ausgeben (sonst dort stumm)
 // Beendet sich, sobald der Empfänger die Verbindung schließt.
 import AppKit
@@ -36,7 +37,19 @@ final class Aufnahme {
     private let ziel = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 44100,
                                      channels: 2, interleaved: true)!
 
-    init(fd: Int32, lokal: Bool) { self.fd = fd; self.lokal = lokal }
+    private let abbruch: () -> Void
+
+    init(fd: Int32, lokal: Bool, abbruch: @escaping () -> Void) {
+        self.fd = fd; self.lokal = lokal; self.abbruch = abbruch
+    }
+
+    /// Aufnahme endgültig beenden. shutdown löst einen eventuell blockierten Schreibvorgang.
+    func schliesse() {
+        shutdown(fd, SHUT_RDWR)
+        stoppe()
+        queue.sync {}
+        close(fd)
+    }
 
     func starte() throws {
         let ausgang: AudioObjectID = try lies(AudioObjectID(kAudioObjectSystemObject),
@@ -118,7 +131,7 @@ final class Aufnahme {
         while rest > 0 {
             let n = write(fd, p, rest)
             if n < 0 && errno == EINTR { continue }
-            if n <= 0 { DispatchQueue.main.async { NSApp.terminate(nil) }; return }
+            if n <= 0 { DispatchQueue.main.async(execute: abbruch); return }
             rest -= n
             p += n
         }
@@ -143,13 +156,20 @@ func verbinde(_ pfad: String) throws -> Int32 {
     return fd
 }
 
-final class App: NSObject, NSApplicationDelegate {
+/// Ruft `aktion` auf, wenn am Mac ein anderes Ausgabegerät gewählt wird.
+func beobachteAusgabe(_ aktion: @escaping () -> Void) {
+    var adr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+        mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+    AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &adr, .main) { _, _ in aktion() }
+}
+
+/// Reiner Aufnahmebetrieb für den Start aus dem Terminal.
+final class AufnahmeApp: NSObject, NSApplicationDelegate {
     private var aufnahme: Aufnahme?
     private var ende: DispatchSourceRead?
 
     func applicationDidFinishLaunching(_ n: Notification) {
         let args = CommandLine.arguments
-        guard args.count > 1 else { melde("Aufruf: MacTon <Socket-Pfad> [--lokal]"); exit(2) }
         do {
             let fd = try verbinde(args[1])
             // Der Sender schickt nie etwas: lesbar bedeutet, dass er beendet wurde
@@ -157,15 +177,12 @@ final class App: NSObject, NSApplicationDelegate {
             q.setEventHandler { NSApp.terminate(nil) }
             q.resume()
             ende = q
-            let a = Aufnahme(fd: fd, lokal: args.contains("--lokal"))
+            let a = Aufnahme(fd: fd, lokal: args.contains("--lokal")) { NSApp.terminate(nil) }
             aufnahme = a
             try a.starte()
         } catch { melde("Fehler: \(error)"); aufnahme?.stoppe(); exit(1) }
 
-        // Wechselt das Ausgabegerät, die Aufnahme darauf neu aufsetzen
-        var adr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice,
-            mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &adr, .main) { [weak self] _, _ in
+        beobachteAusgabe { [weak self] in
             melde("Ausgabegerät gewechselt")
             self?.aufnahme?.stoppe()
             do { try self?.aufnahme?.starte() } catch { melde("Fehler: \(error)"); NSApp.terminate(nil) }
@@ -174,10 +191,3 @@ final class App: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ n: Notification) { aufnahme?.stoppe(); melde("Aufnahme beendet") }
 }
-
-signal(SIGPIPE, SIG_IGN)
-let app = NSApplication.shared
-let delegate = App()
-app.delegate = delegate
-app.setActivationPolicy(.accessory)
-app.run()
