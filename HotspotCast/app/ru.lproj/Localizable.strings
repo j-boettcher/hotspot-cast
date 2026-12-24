@@ -17,6 +17,8 @@
 "Connecting …" = "Подключение…";
 "Searching for speakers …" = "Поиск колонок…";
 "Searching for “%@”. Allow network access if macOS asks." = "Поиск «%@». Разрешите доступ к сети, если macOS спросит.";
+"Waiting for the second speaker …" = "Ожидание второй колонки…";
+"Waiting until “%@” is reachable …" = "Ожидание доступности «%@»…";
 "Playing on %@" = "Воспроизведение на %@";
 "Interrupted, reconnecting …" = "Прервано, повторное подключение…";
 "Paused, continues when audio plays" = "Пауза, продолжится при появлении звука";

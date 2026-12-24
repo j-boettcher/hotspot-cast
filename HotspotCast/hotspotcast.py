@@ -23,6 +23,8 @@ RATE, FRAME_SIZE = 44100, 4  # Hz, bytes per stereo frame
 PACKET_FRAMES = 352
 LATENCY_MS = 750  # from sending to playing: time to resend packets lost on Wi-Fi
 QUIET = 8  # samples up to this level count as silence (about -72 dB)
+SEARCH_FOR = 600  # s until the app gives up searching for the speakers
+SEARCH_PAUSE = 3  # s between two searches while waiting
 PAUSE_AFTER = 300  # s of silence until the speakers are released
 APP_MODE = False  # started by the menu bar app: report events as JSON lines
 log = logging.getLogger("hotspotcast")
@@ -509,19 +511,34 @@ async def monitor(audio: LiveAudio) -> None:
 
 
 async def wait_for_speakers(args) -> list:
-    """Find the speakers first, so that the Mac is not muted for nothing."""
-    # Search longer in the app: macOS may have to ask for local network access first
-    attempts = 15 if APP_MODE else 3
-    for n in range(attempts):
+    """Find the speakers first, so that the Mac is not muted for nothing.
+
+    The app keeps searching: after a restart, the Mac is often ready before the speakers."""
+    started, attempts = time.monotonic(), 0
+    while True:
+        error = HotspotCastError("not_found", f'"{args.name}" not found on the network' if args.name
+                                 else "No AirPlay speakers found")
         try:
             if speakers := await find_speakers(args):
+                if attempts:
+                    log.info("Speakers found after %d s", time.monotonic() - started)
                 return speakers
-        except HotspotCastError as e:  # a speaker may simply have missed one scan
-            if e.code != "pair_incomplete" or n >= 2:
+        except HotspotCastError as e:
+            if e.code != "pair_incomplete":
                 raise
-        report("searching", "Searching for speakers ...")
-    raise HotspotCastError("not_found", f'"{args.name}" not found on the network' if args.name
-                      else "No AirPlay speakers found")
+            error = e
+        except OSError as e:  # no network yet
+            log.warning("Search failed: %r", e)
+        attempts += 1
+        waited = time.monotonic() - started
+        if waited > SEARCH_FOR if APP_MODE else attempts >= 3:
+            raise error
+        # One scan may simply have missed a speaker, and macOS may be asking for network access
+        if attempts >= 3 and (error.code == "pair_incomplete" or waited > SEARCH_FOR / 10):
+            report("waiting", f"Waiting: {error}", code=error.code)
+            await asyncio.sleep(SEARCH_PAUSE)
+        else:
+            report("searching", "Searching for speakers ...")
 
 
 async def main(args) -> None:

@@ -17,6 +17,8 @@
 "Connecting …" = "Connexion…";
 "Searching for speakers …" = "Recherche d’enceintes…";
 "Searching for “%@”. Allow network access if macOS asks." = "Recherche de « %@ ». Autorisez l’accès au réseau si macOS le demande.";
+"Waiting for the second speaker …" = "En attente de la deuxième enceinte…";
+"Waiting until “%@” is reachable …" = "En attente de « %@ »…";
 "Playing on %@" = "Lecture sur %@";
 "Interrupted, reconnecting …" = "Interrompu, reconnexion…";
 "Paused, continues when audio plays" = "En pause, reprend dès qu’un son est joué";

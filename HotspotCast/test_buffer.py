@@ -90,6 +90,48 @@ async def reconnecting():
     print("Reconnecting ok")
 
 
+async def searching():
+    """After a restart: nothing, then only one speaker, then both. Later it gives up."""
+    events = []
+    names = "find_speakers", "report", "APP_MODE", "SEARCH_FOR", "SEARCH_PAUSE"
+    originals = [getattr(hotspotcast, name) for name in names]
+
+    async def run(results, app=True):
+        events.clear()
+        results = iter(results)
+
+        async def fake_find(args):
+            await asyncio.sleep(0.02)
+            result = next(results)
+            if isinstance(result, Exception):
+                raise result
+            return result
+
+        for name, value in zip(names, (fake_find, lambda event, text, **more: events.append((event, more.get("code"))),
+                                       app, 0.6, 0.01)):
+            setattr(hotspotcast, name, value)
+        try:
+            return await hotspotcast.wait_for_speakers(SimpleNamespace(name="Pair"))
+        except hotspotcast.HotspotCastError as e:
+            return e.code
+
+    single = hotspotcast.HotspotCastError("pair_incomplete", "one")
+    try:
+        assert await run([["a", "b"]]) == ["a", "b"] and not events
+        assert await run([single, ["a", "b"]]) == ["a", "b"] and events == [("searching", None)]
+        assert await run([[]] * 6 + [OSError("no network")] + [single] * 3 + [["a", "b"]]) == ["a", "b"]
+        assert events[0] == ("searching", None) and events[-1] == ("waiting", "pair_incomplete")
+        assert ("waiting", "not_found") in events
+        assert await run([[]] * 100) == "not_found"
+        assert await run([single] * 100) == "pair_incomplete"
+        assert await run([hotspotcast.HotspotCastError("no_target", "choose")]) == "no_target"
+        assert await run([[]] * 100, app=False) == "not_found" and len(events) == 2  # Terminal: 3 attempts
+    finally:
+        for name, value in zip(names, originals):
+            setattr(hotspotcast, name, value)
+    print("Searching ok")
+
+
 async def drift(ppm, seconds=3600):
     audio = LiveAudio()
     block = bytes(array.array("h", [1000] * 1024))
@@ -205,6 +247,7 @@ if __name__ == "__main__":
     asyncio.run(sync())
     asyncio.run(pausing())
     asyncio.run(reconnecting())
+    asyncio.run(searching())
     grouping()
     asyncio.run(selection())
     with ProcessPoolExecutor(3) as pool:

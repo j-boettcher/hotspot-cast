@@ -77,6 +77,8 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let name = target ?? ""
         switch event {
         case .searching: show(L("Searching for “%@”. Allow network access if macOS asks.", name), on: true)
+        case .waiting(let forSecond):
+            show(forSecond ? L("Waiting for the second speaker …") : L("Waiting until “%@” is reachable …", name), on: true)
         case .connecting: show(L("Connecting …"), on: true)
         case .paused: show(L("Paused, continues when audio plays"), on: true)
         case .playing: show(L("Playing on %@", name), on: true)

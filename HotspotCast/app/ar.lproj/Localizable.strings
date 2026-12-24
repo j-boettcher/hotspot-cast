@@ -17,6 +17,8 @@
 "Connecting …" = "جارٍ الاتصال…";
 "Searching for speakers …" = "جارٍ البحث عن مكبرات صوت…";
 "Searching for “%@”. Allow network access if macOS asks." = "جارٍ البحث عن “%@”. اسمح بالوصول إلى الشبكة إذا طلب macOS ذلك.";
+"Waiting for the second speaker …" = "في انتظار مكبر الصوت الثاني…";
+"Waiting until “%@” is reachable …" = "في انتظار توفر «%@»…";
 "Playing on %@" = "قيد التشغيل على %@";
 "Interrupted, reconnecting …" = "انقطع الاتصال، جارٍ إعادة الاتصال…";
 "Paused, continues when audio plays" = "متوقف مؤقتًا، سيُستأنف عند تشغيل صوت";

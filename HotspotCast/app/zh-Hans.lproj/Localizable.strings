@@ -17,6 +17,8 @@
 "Connecting …" = "正在连接…";
 "Searching for speakers …" = "正在搜索扬声器…";
 "Searching for “%@”. Allow network access if macOS asks." = "正在搜索“%@”。如果 macOS 询问，请允许访问网络。";
+"Waiting for the second speaker …" = "正在等待第二个扬声器…";
+"Waiting until “%@” is reachable …" = "正在等待“%@”可用…";
 "Playing on %@" = "正在“%@”上播放";
 "Interrupted, reconnecting …" = "连接中断，正在重新连接…";
 "Paused, continues when audio plays" = "已暂停，有声音时会继续";

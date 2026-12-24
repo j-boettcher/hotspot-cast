@@ -17,6 +17,8 @@
 "Connecting …" = "Verbinde …";
 "Searching for speakers …" = "Suche Lautsprecher …";
 "Searching for “%@”. Allow network access if macOS asks." = "Suche „%@“. Netzwerkzugriff erlauben, falls macOS fragt.";
+"Waiting for the second speaker …" = "Warte auf die zweite Box …";
+"Waiting until “%@” is reachable …" = "Warte, bis „%@“ erreichbar ist …";
 "Playing on %@" = "Spielt auf %@";
 "Interrupted, reconnecting …" = "Unterbrochen, verbinde neu …";
 "Paused, continues when audio plays" = "Pausiert, läuft bei neuem Ton weiter";

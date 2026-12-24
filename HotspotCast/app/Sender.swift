@@ -60,7 +60,7 @@ func retry(attempts: Int, delay: Double, isCurrent: @escaping () -> Bool, action
 
 /// A running stream: sender (hotspotcast.py) plus audio capture.
 final class Stream {
-    enum Event { case searching, connecting, playing, interrupted, silence, paused, ended(error: String?) }
+    enum Event { case searching, waiting(forSecond: Bool), connecting, playing, interrupted, silence, paused, ended(error: String?) }
 
     private let target: String
     private let process: Process
@@ -150,6 +150,7 @@ final class Stream {
                 try capture.start()
             } catch { end("\(error)") }
         case "searching": onEvent(.searching)
+        case "waiting": onEvent(.waiting(forSecond: message["code"] == "pair_incomplete"))
         case "playing": onEvent(.playing)
         case "interrupted": onEvent(.interrupted)
         case "silence": onEvent(.silence)

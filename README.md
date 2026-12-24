@@ -71,7 +71,7 @@ probably replaced too late. If it grows, a longer `LATENCY_MS` in `hotspotcast.p
 
 After 5 minutes of silence the speakers are released for other devices. Streaming continues
 when audio plays for more than a second. "Open at Login" and "Start Streaming When Opened" in
-the menu start it automatically.
+the menu start it automatically. It then waits up to 10 minutes until the speakers are reachable.
 
 The target is selected in the menu under "Output". For a stereo pair, left and right can
 be swapped there. Devices that need pairing or a password are not listed.
