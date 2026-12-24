@@ -1,7 +1,7 @@
-"""MacTon: überträgt den Ton des Mac live an ein HomePod-(Stereo-)Paar.
+"""MacTon: streams the Mac's audio live to a HomePod, a stereo pair or another AirPlay speaker.
 
-Umgeht das AirPlay von macOS, das über die Internetfreigabe (bridge100) an der
-Zeitsynchronisation scheitert. Beenden mit Ctrl-C.
+Works around macOS's own AirPlay, whose clock synchronisation fails when the speakers are
+connected through Internet Sharing (bridge100). Press Ctrl-C to quit.
 """
 import argparse, array, asyncio, json, logging, os, subprocess, sys, tempfile
 from pathlib import Path
@@ -15,158 +15,166 @@ from pyatv.protocols.raop.stream_client import StreamClient
 from pyatv.settings import MrpTunnel
 from pyatv.storage.memory_storage import MemoryStorage
 
-ORDNER = Path(__file__).resolve().parent
-PROTOKOLL = ORDNER  # in der App: ~/Library/Logs/MacTon
-RATE, RAHMEN = 44100, 4  # Hz, Bytes je Stereo-Abtastwert
+ROOT = Path(__file__).resolve().parent
+LOG_DIR = ROOT  # ~/Library/Logs/MacTon when started by the app
+RATE, FRAME_SIZE = 44100, 4  # Hz, bytes per stereo frame
+PACKET_FRAMES = 352
+APP_MODE = False  # started by the menu bar app: report events as JSON lines
 log = logging.getLogger("macton")
 
 
-APP = False  # von der Menüleisten-App gestartet: Meldungen als JSON-Zeilen
+class MacTonError(Exception):
+    """Error with a code that the app translates into the user's language."""
+
+    def __init__(self, code: str, text: str):
+        super().__init__(text)
+        self.code = code
 
 
-def melde(text: str, art: str = "info") -> None:
-    """Meldung ausgeben und dabei die Pegelzeile überschreiben."""
-    if APP:
-        print(json.dumps({"art": art, "text": text}), flush=True)
-        return
-    print(("\r\033[K" if sys.stdout.isatty() else "") + text, flush=True)
+def report(event: str, text: str, **details) -> None:
+    """Tell the app or the terminal what is going on."""
+    if APP_MODE:
+        print(json.dumps({"event": event, "text": text, **details}), flush=True)
+    else:  # overwrite the level meter line
+        print(("\r\033[K" if sys.stdout.isatty() else "") + text, flush=True)
 
 
-def dehne(daten: bytes, ziel: int) -> bytes:
-    """Tonblock per linearer Interpolation auf `ziel` Abtastwerte bringen."""
-    ein = array.array("h", daten)
-    n = len(ein) // 2
-    aus = array.array("h", bytes(ziel * RAHMEN))
-    schritt = (n - 1) / (ziel - 1)
-    for i in range(ziel):
-        pos = i * schritt
+def stretch(data: bytes, target: int) -> bytes:
+    """Resample a block of audio to `target` frames by linear interpolation."""
+    src = array.array("h", data)
+    n = len(src) // 2
+    out = array.array("h", bytes(target * FRAME_SIZE))
+    step = (n - 1) / (target - 1)
+    for i in range(target):
+        pos = i * step
         k = min(int(pos), n - 2)
         a = pos - k
         for c in (0, 1):
-            aus[2 * i + c] = round(ein[2 * k + c] * (1 - a) + ein[2 * k + 2 + c] * a)
-    return aus.tobytes()
+            out[2 * i + c] = round(src[2 * k + c] * (1 - a) + src[2 * k + 2 + c] * a)
+    return out.tobytes()
 
 
-class LiveTon:
-    """Puffert den laufenden Ton und gleicht die Uhren von Aufnahme und Sender aus.
+class LiveAudio:
+    """Buffers live audio and compensates for drift between capture and sender clocks.
 
-    Liefert immer Daten (notfalls Stille), denn ein leerer Block beendet pyatvs Stream.
+    Always returns data (silence if need be), because an empty block ends pyatv's stream.
     """
 
-    def __init__(self, puffer_ms: int = 250):
-        self.puffer = bytearray()
-        self.soll = RATE * puffer_ms // 1000
-        self.mittel = float(self.soll)
-        self.laeuft = False
-        self.luecken = self.korrekturen = self.verworfen = 0
-        self.pegel = [0, 0]  # links, rechts
-        self.sendet = False
-        self.empfangen = 0
+    def __init__(self, buffer_ms: int = 250):
+        self.buffer = bytearray()
+        self.target = RATE * buffer_ms // 1000
+        self.average = float(self.target)
+        self.running = False
+        self.gaps = self.corrections = self.dropped = 0
+        self.level = [0, 0]  # left, right
+        self.streaming = False
+        self.received = 0
 
-    def fuettere(self, daten: bytes) -> None:
-        self.puffer += daten
-        self.empfangen += len(daten) // RAHMEN
-        voll = len(self.puffer) // RAHMEN
-        if voll > self.soll * 4:  # weit zurückgefallen: Verzögerung nicht anwachsen lassen
-            weg = voll - self.soll
-            del self.puffer[: weg * RAHMEN]
-            self.verworfen += weg
-            self.mittel = float(self.soll)
+    def feed(self, data: bytes) -> None:
+        self.buffer += data
+        self.received += len(data) // FRAME_SIZE
+        filled = len(self.buffer) // FRAME_SIZE
+        if filled > self.target * 4:  # far behind: do not let the delay grow
+            excess = filled - self.target
+            del self.buffer[: excess * FRAME_SIZE]
+            self.dropped += excess
+            self.average = float(self.target)
 
-    def leeren(self) -> None:
-        self.puffer.clear()
-        self.laeuft = False
+    def clear(self) -> None:
+        self.buffer.clear()
+        self.running = False
 
     async def readframes(self, nframes: int) -> bytes:
-        voll = len(self.puffer) // RAHMEN
-        if not self.laeuft:
-            if voll < self.soll:
-                return bytes(nframes * RAHMEN)
-            # Beim Verbinden angesammelten Ton verwerfen, statt ihn langsam aufzuholen
-            del self.puffer[: (voll - self.soll) * RAHMEN]
-            voll = self.soll
-            self.laeuft, self.mittel = True, float(voll)
-        self.mittel += (voll - self.mittel) * 0.005
-        # Höchstens 1 Abtastwert je Block (0,3 %): gleicht Uhrendrift unhörbar aus
-        nimm = nframes
-        if self.mittel > self.soll * 1.2:
-            nimm += 1
-        elif self.mittel < self.soll * 0.8:
-            nimm -= 1
-        if voll < nimm:
-            self.luecken += 1
-            self.laeuft = False
-            return bytes(nframes * RAHMEN)
-        block = bytes(self.puffer[: nimm * RAHMEN])
-        del self.puffer[: nimm * RAHMEN]
-        if nimm != nframes:
-            self.korrekturen += 1
-            block = dehne(block, nframes)
-        werte = array.array("h", block)
-        for k in (0, 1):
-            self.pegel[k] = max(self.pegel[k], max(werte[k::2]), -min(werte[k::2]))
-        werte.byteswap()  # AirPlay erwartet big endian
-        return werte.tobytes()
+        filled = len(self.buffer) // FRAME_SIZE
+        if not self.running:
+            if filled < self.target:
+                return bytes(nframes * FRAME_SIZE)
+            # Drop audio that piled up while connecting instead of slowly catching up
+            del self.buffer[: (filled - self.target) * FRAME_SIZE]
+            filled = self.target
+            self.running, self.average = True, float(filled)
+        self.average += (filled - self.average) * 0.005
+        # At most one frame per block (0.3 %): makes up for clock drift inaudibly
+        take = nframes
+        if self.average > self.target * 1.2:
+            take += 1
+        elif self.average < self.target * 0.8:
+            take -= 1
+        if filled < take:
+            self.gaps += 1
+            self.running = False
+            return bytes(nframes * FRAME_SIZE)
+        block = bytes(self.buffer[: take * FRAME_SIZE])
+        del self.buffer[: take * FRAME_SIZE]
+        if take != nframes:
+            self.corrections += 1
+            block = stretch(block, nframes)
+        samples = array.array("h", block)
+        for c in (0, 1):
+            self.level[c] = max(self.level[c], max(samples[c::2]), -min(samples[c::2]))
+        samples.byteswap()  # AirPlay expects big endian
+        return samples.tobytes()
 
 
-class Zeitachse:
-    """Ordnet jedem Zeitpunkt genau einen Tonabschnitt zu.
+class Timeline:
+    """Assigns exactly one piece of audio to every point in time.
 
-    Jeder HomePod hat eine eigene Verbindung, die etwas früher oder später beginnt. Weil alle
-    denselben Zeitpunkt mit demselben Ton füllen, spielen die Boxen trotzdem synchron.
+    Every speaker has its own connection that starts slightly earlier or later. Because all
+    of them fill the same point in time with the same audio, they still play in sync.
     """
 
-    VERLAUF = 5 * RATE
+    HISTORY = 5 * RATE
 
-    def __init__(self, ton: LiveTon):
-        self.ton = ton
-        self.neu()
+    def __init__(self, audio: LiveAudio):
+        self.audio = audio
+        self.reset()
 
-    def neu(self) -> None:
-        self.ton.leeren()
-        self.anfang = None
-        self.daten = bytearray()
-        self.boxen = self.aktiv = 0
+    def reset(self) -> None:
+        self.audio.clear()
+        self.start = None
+        self.data = bytearray()
+        self.speakers = self.active = 0
 
-    def box_spielt(self) -> None:
-        self.aktiv += 1
-        if self.aktiv == self.boxen:
-            self.ton.sendet = True
-            melde("Alle Boxen verbunden", "spielt")
+    def speaker_started(self) -> None:
+        self.active += 1
+        if self.active == self.speakers:
+            self.audio.streaming = True
+            report("playing", "All speakers connected")
 
-    async def lies(self, ab: int, anzahl: int) -> bytes:
-        if self.anfang is None:
-            self.anfang = ab
-        while (ende := self.anfang + len(self.daten) // RAHMEN) < ab + anzahl:
-            if ab - ende > self.VERLAUF:  # z. B. nach dem Ruhezustand: Sprung statt Aufholen
-                self.anfang, self.daten = ab, bytearray()
-            self.daten += await self.ton.readframes(352)
-        zuviel = len(self.daten) // RAHMEN - self.VERLAUF
-        if zuviel > 0:
-            del self.daten[: zuviel * RAHMEN]
-            self.anfang += zuviel
-        fehlt = min(max(self.anfang - ab, 0), anzahl)  # vor Beginn der Achse: Stille
-        von = (ab + fehlt - self.anfang) * RAHMEN
-        return bytes(fehlt * RAHMEN) + bytes(self.daten[von : von + (anzahl - fehlt) * RAHMEN])
+    async def read(self, position: int, count: int) -> bytes:
+        if self.start is None:
+            self.start = position
+        while (end := self.start + len(self.data) // FRAME_SIZE) < position + count:
+            if position - end > self.HISTORY:  # e.g. after sleep: jump instead of catching up
+                self.start, self.data = position, bytearray()
+            self.data += await self.audio.readframes(PACKET_FRAMES)
+        excess = len(self.data) // FRAME_SIZE - self.HISTORY
+        if excess > 0:
+            del self.data[: excess * FRAME_SIZE]
+            self.start += excess
+        missing = min(max(self.start - position, 0), count)  # before the start: silence
+        offset = (position + missing - self.start) * FRAME_SIZE
+        return bytes(missing * FRAME_SIZE) + bytes(
+            self.data[offset : offset + (count - missing) * FRAME_SIZE])
 
 
-class BoxTon(AudioSource):
-    """Ton für einen HomePod: nur links (0), nur rechts (1) oder Stereo (None)."""
+class SpeakerAudio(AudioSource):
+    """Audio for one speaker: left only (0), right only (1) or stereo (None)."""
 
-    def __init__(self, achse: Zeitachse, kanal: int | None):
-        self.achse, self.kanal = achse, kanal
-        self.context = None  # setzt _send_audio
+    def __init__(self, timeline: Timeline, channel: int | None):
+        self.timeline, self.channel = timeline, channel
+        self.context = None  # set by _send_audio
 
     async def readframes(self, nframes: int) -> bytes:
-        block = await self.achse.lies(self.context.head_ts, nframes)
-        if self.kanal is None:
+        block = await self.timeline.read(self.context.head_ts, nframes)
+        if self.channel is None:
             return block
-        werte = array.array("h", block)
-        werte[1 - self.kanal :: 2] = werte[self.kanal :: 2]
-        return werte.tobytes()
+        samples = array.array("h", block)
+        samples[1 - self.channel :: 2] = samples[self.channel :: 2]
+        return samples.tobytes()
 
     async def get_metadata(self) -> MediaMetadata:
-        return MediaMetadata(title="Mac-Ton")
+        return MediaMetadata(title="Mac Audio")
 
     sample_rate = property(lambda self: RATE)
     channels = property(lambda self: 2)
@@ -174,282 +182,290 @@ class BoxTon(AudioSource):
     duration = property(lambda self: 0)
 
 
-_open_source = raop.open_source
+_original_open_source = raop.open_source
+_original_send_audio = StreamClient.send_audio
 
 
-async def _oeffne(quelle, *args):
-    """pyatv kennt nur Dateien und Streams, eine fertige Tonquelle durchreichen."""
-    return quelle if isinstance(quelle, AudioSource) else await _open_source(quelle, *args)
-
-
-raop.open_source = _oeffne
-_send_audio_original = StreamClient.send_audio
+async def _open_source(source, *args):
+    """pyatv only knows files and streams: pass a ready-made audio source through."""
+    return source if isinstance(source, AudioSource) else await _original_open_source(source, *args)
 
 
 async def _send_audio(self, source, *args, **kwargs):
-    """Der Tonquelle die Zeitstempel ihrer Verbindung bekannt machen."""
-    source.context = self.context
-    if isinstance(source, BoxTon):
-        source.achse.box_spielt()
-    return await _send_audio_original(self, source, *args, **kwargs)
+    """Give the audio source access to the timestamps of its connection."""
+    if isinstance(source, SpeakerAudio):
+        source.context = self.context
+        source.timeline.speaker_started()
+    return await _original_send_audio(self, source, *args, **kwargs)
 
 
+raop.open_source = _open_source
 StreamClient.send_audio = _send_audio
 
 
-def gruppiere(geraete) -> dict[str, list]:
-    """Nutzbare Ausgaben nach Namen. Ein Stereopaar ist ein Eintrag mit zwei Geräten."""
-    ziele = {}
-    for g in geraete:
-        airplay, dienst = g.get_service(Protocol.AirPlay), g.get_service(Protocol.RAOP)
-        # Geräte mit Kopplung oder Passwort (Macs, manche Apple TV) werden nicht unterstützt
-        if not airplay or not dienst or dienst.pairing != PairingRequirement.NotNeeded \
-                or dienst.requires_password or airplay.requires_password:
+def group_devices(devices) -> dict[str, list]:
+    """Usable outputs by name. A stereo pair is one entry with two devices."""
+    groups = {}
+    for device in devices:
+        airplay, service = device.get_service(Protocol.AirPlay), device.get_service(Protocol.RAOP)
+        # Devices that need pairing or a password (Macs, some Apple TVs) are not supported
+        if not airplay or not service or service.pairing != PairingRequirement.NotNeeded \
+                or service.requires_password or airplay.requires_password:
             continue
         p = airplay.properties
         if p.get("tsid") and p.get("gpn"):
-            ziele.setdefault((p["gpn"], p["tsid"]), []).append(g)
+            groups.setdefault((p["gpn"], p["tsid"]), []).append(device)
         else:
-            ziele.setdefault((g.name, g.identifier), []).append(g)
-    ergebnis = {}
-    for (name, _), boxen in sorted(ziele.items(), key=lambda z: z[0]):
-        eindeutig, n = name, 2
-        while eindeutig in ergebnis:
-            eindeutig, n = f"{name} ({n})", n + 1
-        # Welche Box links steht, verrät das Netz nicht: feste Reihenfolge, per --tauschen umkehrbar
-        ergebnis[eindeutig] = sorted(boxen, key=lambda g: g.identifier or "", reverse=True)
-    return ergebnis
+            groups.setdefault((device.name, device.identifier), []).append(device)
+    outputs = {}
+    for (name, _), speakers in sorted(groups.items(), key=lambda g: g[0]):
+        unique, n = name, 2
+        while unique in outputs:
+            unique, n = f"{name} ({n})", n + 1
+        # The network does not reveal which speaker is on the left: fixed order, see --swap
+        outputs[unique] = sorted(speakers, key=lambda d: d.identifier or "", reverse=True)
+    return outputs
 
 
-async def suche() -> dict[str, list]:
-    return gruppiere(await pyatv.scan(asyncio.get_running_loop(), timeout=4))
+async def scan() -> dict[str, list]:
+    return group_devices(await pyatv.scan(asyncio.get_running_loop(), timeout=4))
 
 
-async def liste() -> dict[str, list]:
-    """Wie suche(), wiederholt aber einen leeren Suchlauf: Im WLAN gehen Antworten verloren."""
+async def list_outputs() -> dict[str, list]:
+    """Like scan(), but repeats an empty scan: replies get lost on Wi-Fi."""
     for _ in range(3):
-        if ziele := await suche():
-            return ziele
+        if outputs := await scan():
+            return outputs
     return {}
 
 
-async def finde(args) -> list:
-    """Liefert [(Gerät, Kanal)]: zwei Einträge beim Stereopaar, sonst einen mit Kanal None."""
-    boxen = (await suche()).get(args.name, [])
-    if len(boxen) == 2:
-        # Das Paar aktiviert seinen Partner nicht zuverlässig selbst: beide einzeln beliefern
-        return list(zip(boxen, (1, 0) if args.tauschen else (0, 1)))
-    if boxen and (boxen[0].get_service(Protocol.AirPlay).properties.get("tsm") == "2"):
-        raise RuntimeError(f"Vom Stereopaar „{args.name}“ ist nur eine Box erreichbar")
-    return [(g, None) for g in boxen[:1]]
+async def find_speakers(args) -> list:
+    """Return [(device, channel)]: two entries for a stereo pair, else one with channel None."""
+    outputs = await scan()
+    if args.name is None and len(outputs) == 1:
+        args.name = next(iter(outputs))
+    if args.name is None and outputs:
+        raise MacTonError("no_target", "Several outputs found, choose one with --name: "
+                          + ", ".join(outputs))
+    speakers = outputs.get(args.name, [])
+    if len(speakers) == 2:
+        # The pair does not reliably activate its partner itself: feed both individually
+        return list(zip(speakers, (1, 0) if args.swap else (0, 1)))
+    if speakers and speakers[0].get_service(Protocol.AirPlay).properties.get("tsm") == "2":
+        raise MacTonError("pair_incomplete", f'Only one speaker of the stereo pair "{args.name}" is reachable')
+    return [(device, None) for device in speakers[:1]]
 
 
-class Lautstaerke:
-    """Gemeinsame Lautstärke aller verbundenen Boxen, im laufenden Betrieb änderbar."""
+class Volume:
+    """Common volume of all connected speakers, adjustable while streaming."""
 
-    def __init__(self, wert: float | None):
-        self.wert = wert
-        self.verbunden = set()
-        self.neu = asyncio.Event()
+    def __init__(self, value: float | None):
+        self.value = value
+        self.connected = set()
+        self.changed = asyncio.Event()
 
-    def setze(self, wert: float) -> None:
-        self.wert = min(100.0, max(0.0, wert))
-        self.neu.set()
+    def set(self, value: float) -> None:
+        self.value = min(100.0, max(0.0, value))
+        self.changed.set()
 
-    async def verteile(self) -> None:
-        while True:  # schnelle Reglerbewegungen: immer nur den neuesten Wert senden
-            await self.neu.wait()
-            self.neu.clear()
-            for f in await asyncio.gather(*(a.audio.set_volume(self.wert) for a in self.verbunden),
-                                          return_exceptions=True):
-                if isinstance(f, Exception):
-                    log.warning("Lautstärke nicht gesetzt: %r", f)
+    async def distribute(self) -> None:
+        while True:  # when the slider moves quickly, only send the latest value
+            await self.changed.wait()
+            self.changed.clear()
+            for result in await asyncio.gather(
+                    *(atv.audio.set_volume(self.value) for atv in self.connected),
+                    return_exceptions=True):
+                if isinstance(result, Exception):
+                    log.warning("Volume not set: %r", result)
             await asyncio.sleep(0.1)
 
 
-async def befehle(laut: Lautstaerke, haupt: asyncio.Task) -> None:
-    """Befehle der App von stdin. Schließt die App die Leitung, beendet sich der Sender."""
-    leser = asyncio.StreamReader()
+async def read_commands(volume: Volume, main_task: asyncio.Task) -> None:
+    """Commands from the app on stdin. The sender quits when the app closes the pipe."""
+    reader = asyncio.StreamReader()
     await asyncio.get_running_loop().connect_read_pipe(
-        lambda: asyncio.StreamReaderProtocol(leser), sys.stdin)
-    while zeile := await leser.readline():
-        wort = zeile.decode().split()
+        lambda: asyncio.StreamReaderProtocol(reader), sys.stdin)
+    while line := await reader.readline():
+        words = line.decode().split()
         try:
-            if len(wort) == 2 and wort[0] == "lautstaerke":
-                laut.setze(float(wort[1]))
+            if len(words) == 2 and words[0] == "volume":
+                volume.set(float(words[1]))
         except ValueError:
-            log.warning("Unbekannter Befehl: %r", zeile)
-    haupt.cancel()
+            log.warning("Unknown command: %r", line)
+    main_task.cancel()
 
 
-async def sende_an(geraet, quelle: BoxTon, laut: Lautstaerke) -> None:
-    speicher = MemoryStorage()
-    einst = await speicher.get_settings(geraet)
-    einst.protocols.airplay.mrp_tunnel = MrpTunnel.Disable
-    atv = await pyatv.connect(geraet, asyncio.get_running_loop(),
-                              protocol=Protocol.RAOP, storage=speicher)
+async def stream_to(device, source: SpeakerAudio, volume: Volume) -> None:
+    storage = MemoryStorage()
+    settings = await storage.get_settings(device)
+    settings.protocols.airplay.mrp_tunnel = MrpTunnel.Disable
+    atv = await pyatv.connect(device, asyncio.get_running_loop(),
+                              protocol=Protocol.RAOP, storage=storage)
     try:
-        if laut.wert is not None:
-            await atv.audio.set_volume(laut.wert)
-        laut.verbunden.add(atv)
-        seite = {0: "links", 1: "rechts", None: "Stereo"}[quelle.kanal]
-        melde(f"Übertrage an „{geraet.name}“ ({geraet.address}, {seite})")
-        await atv.stream.stream_file(quelle, metadata=await quelle.get_metadata())
-        raise RuntimeError(f"Verbindung von {geraet.address} beendet")
+        if volume.value is not None:
+            await atv.audio.set_volume(volume.value)
+        volume.connected.add(atv)
+        side = {0: "left", 1: "right", None: "stereo"}[source.channel]
+        report("info", f'Streaming to "{device.name}" ({device.address}, {side})')
+        await atv.stream.stream_file(source, metadata=await source.get_metadata())
+        raise ConnectionError(f"Connection to {device.address} ended")
     finally:
-        laut.verbunden.discard(atv)
+        volume.connected.discard(atv)
         await asyncio.gather(*atv.close(), return_exceptions=True)
 
 
-async def uebertrage(achse: Zeitachse, args, laut: Lautstaerke, boxen=None) -> None:
-    boxen = boxen or await finde(args)
-    if not boxen:
-        raise RuntimeError(f"„{args.name}“ nicht im Netz gefunden")
-    achse.neu()
-    achse.boxen = len(boxen)
+async def stream(timeline: Timeline, args, volume: Volume, speakers=None) -> None:
+    speakers = speakers or await find_speakers(args)
+    if not speakers:
+        raise MacTonError("not_found", f'"{args.name}" not found on the network')
+    timeline.reset()
+    timeline.speakers = len(speakers)
     try:
-        async with asyncio.TaskGroup() as gruppe:  # fällt eine Box aus, endet auch die andere
-            for geraet, kanal in boxen:
-                gruppe.create_task(sende_an(geraet, BoxTon(achse, kanal), laut))
-    except ExceptionGroup as g:
-        raise g.exceptions[0]
+        async with asyncio.TaskGroup() as group:  # if one speaker fails, stop the other as well
+            for device, channel in speakers:
+                group.create_task(stream_to(device, SpeakerAudio(timeline, channel), volume))
+    except ExceptionGroup as e:
+        raise e.exceptions[0]
 
 
-async def anzeige(ton: LiveTon) -> None:
-    sek, stumm, gewarnt = 0, 0, False
+async def monitor(audio: LiveAudio) -> None:
+    """Show the level meter, warn about silence and write statistics to the log."""
+    seconds, silent, warned = 0, 0, False
     while True:
         await asyncio.sleep(1)
-        sek += 1
-        (links, rechts), ton.pegel = ton.pegel, [0, 0]
-        stumm = 0 if links or rechts else stumm + 1
-        if stumm == 20 and not gewarnt:
-            gewarnt = True
-            melde("Hinweis: Seit 20 s kommt nur Stille an. Läuft Ton? Sonst Berechtigung prüfen:\n"
-                  "Systemeinstellungen > Datenschutz & Sicherheit > Bildschirm- & Systemaudioaufnahme", "stille")
-        if sys.stdout.isatty() and ton.sendet:
-            l, r = ("#" * min(15, round(15 * (p / 32768) ** 0.5)) for p in (links, rechts))
-            print(f"\r\033[KLinks [{l:<15}]  Rechts [{r:<15}]  Lücken {ton.luecken}", end="", flush=True)
-        if sek % 10 == 0:
-            log.info("t=%ds puffer=%dms mittel=%dms luecken=%d korrekturen=%d verworfen=%d pegel=%d/%d empfangen=%d",
-                     sek, len(ton.puffer) // RAHMEN * 1000 // RATE, ton.mittel * 1000 / RATE,
-                     ton.luecken, ton.korrekturen, ton.verworfen, links, rechts, ton.empfangen)
+        seconds += 1
+        (left, right), audio.level = audio.level, [0, 0]
+        silent = 0 if left or right else silent + 1
+        if silent == 20 and not warned:
+            warned = True
+            report("silence", "Note: only silence for 20 s. If audio is playing, check the permission:\n"
+                   "System Settings > Privacy & Security > Screen & System Audio Recording")
+        if sys.stdout.isatty() and audio.streaming:
+            l, r = ("#" * min(15, round(15 * (p / 32768) ** 0.5)) for p in (left, right))
+            print(f"\r\033[KLeft [{l:<15}]  Right [{r:<15}]  Gaps {audio.gaps}", end="", flush=True)
+        if seconds % 10 == 0:
+            log.info("t=%ds buffer=%dms average=%dms gaps=%d corrections=%d dropped=%d level=%d/%d received=%d",
+                     seconds, len(audio.buffer) // FRAME_SIZE * 1000 // RATE, audio.average * 1000 / RATE,
+                     audio.gaps, audio.corrections, audio.dropped, left, right, audio.received)
+
+
+async def wait_for_speakers(args) -> list:
+    """Find the speakers first, so that the Mac is not muted for nothing."""
+    # Search longer in the app: macOS may have to ask for local network access first
+    attempts = 15 if APP_MODE else 3
+    for n in range(attempts):
+        try:
+            if speakers := await find_speakers(args):
+                return speakers
+        except MacTonError as e:  # a speaker may simply have missed one scan
+            if e.code != "pair_incomplete" or n >= 2:
+                raise
+        report("searching", "Searching for speakers ...")
+    raise MacTonError("not_found", f'"{args.name}" not found on the network' if args.name
+                      else "No AirPlay speakers found")
 
 
 async def main(args) -> None:
-    ton = LiveTon(args.puffer)
-    achse = Zeitachse(ton)
-    verbunden, beendet = asyncio.Event(), asyncio.Event()
-    laut = Lautstaerke(args.lautstaerke)
-    boxen = None
+    audio = LiveAudio(args.buffer)
+    timeline = Timeline(audio)
+    volume = Volume(args.volume)
+    connected, finished = asyncio.Event(), asyncio.Event()
+    speakers = None
 
-    async def empfange(leser, schreiber):
-        verbunden.set()
+    async def receive(reader, writer):
+        connected.set()
         try:
             rest = b""
-            while daten := await leser.read(65536):
-                daten = rest + daten
-                n = len(daten) // RAHMEN * RAHMEN
-                rest = daten[n:]
-                ton.fuettere(daten[:n])
+            while data := await reader.read(65536):
+                data = rest + data
+                n = len(data) // FRAME_SIZE * FRAME_SIZE
+                rest = data[n:]
+                audio.feed(data[:n])
         finally:
-            beendet.set()
-            schreiber.close()
+            finished.set()
+            writer.close()
 
     with tempfile.TemporaryDirectory(prefix="macton-") as tmp:
-        pfad = os.path.join(tmp, "s")
-        server = await asyncio.start_unix_server(empfange, pfad)
-        applog = PROTOKOLL / "aufnahme.log"
-        if not APP:
-            applog.write_text("")
-        befehl = ["open", "-n", "-g", "--stderr", str(applog), str(ORDNER / "MacTon.app"),
-                  "--args", pfad] + (["--lokal"] if args.lokal else [])
-        aufgaben = [asyncio.create_task(laut.verteile())]
-        if APP:
-            aufgaben.append(asyncio.create_task(befehle(laut, asyncio.current_task())))
+        path = os.path.join(tmp, "s")
+        server = await asyncio.start_unix_server(receive, path)
+        capture_log = LOG_DIR / "capture.log"
+        tasks = [asyncio.create_task(volume.distribute())]
+        if APP_MODE:
+            tasks.append(asyncio.create_task(read_commands(volume, asyncio.current_task())))
         try:
             if args.probe is None:
-                # Erst den HomePod suchen, damit der Mac nicht umsonst stumm wird
-                # In der App länger suchen: macOS fragt evtl. erst nach dem Netzwerkzugriff
-                versuche = 15 if APP else 2
-                for n in range(versuche):
-                    try:
-                        if boxen := await finde(args):
-                            break
-                    except RuntimeError:  # eine Box kann einen Suchlauf auch nur verpasst haben
-                        if n >= 2 or n == versuche - 1:
-                            raise
-                    melde("Suche HomePods", "suche")
-                else:
-                    raise RuntimeError(f"„{args.name}“ nicht gefunden. Lokales Netzwerk für MacTon erlaubt?"
-                                       if APP else f"„{args.name}“ nicht im Netz gefunden")
-                if not APP:
-                    print("Beenden mit Ctrl-C.", flush=True)
-            if APP:
-                melde(pfad, "socket")  # die App nimmt selbst auf
+                speakers = await wait_for_speakers(args)
+            if APP_MODE:
+                report("socket", path)  # the app captures the audio itself
             else:
-                subprocess.run(befehl, check=True)
+                print("Press Ctrl-C to quit.", flush=True)
+                capture_log.write_text("")
+                subprocess.run(["open", "-n", "-g", "--stderr", str(capture_log), str(ROOT / "MacTon.app"),
+                                "--args", path] + (["--local"] if args.local else []), check=True)
             try:
-                await asyncio.wait_for(verbunden.wait(), 15)
+                await asyncio.wait_for(connected.wait(), 15)
             except asyncio.TimeoutError:
-                sys.exit("Aufnahme startet nicht: " + applog.read_text())
-            ende = asyncio.create_task(beendet.wait())
-            aufgaben.append(ende)
+                raise MacTonError("capture", "Audio capture does not start"
+                                  + ("" if APP_MODE else ": " + capture_log.read_text()))
+            end = asyncio.create_task(finished.wait())
+            tasks.append(end)
             if args.probe is not None:
-                hoechst = 0
+                peak = 0
                 for _ in range(round(args.probe * 10)):
                     await asyncio.sleep(0.1)
-                    w = array.array("h", bytes(ton.puffer))
-                    hoechst = max(hoechst, max(w, default=0), -min(w, default=0))
-                    ton.puffer.clear()
-                print(f"Aufnahme: {ton.empfangen} Abtastwerte in {args.probe:g} s, Höchstpegel {hoechst}")
+                    samples = array.array("h", bytes(audio.buffer))
+                    peak = max(peak, max(samples, default=0), -min(samples, default=0))
+                    audio.buffer.clear()
+                print(f"Captured {audio.received} frames in {args.probe:g} s, peak level {peak}")
                 return
-            aufgaben.append(asyncio.create_task(anzeige(ton)))
+            tasks.append(asyncio.create_task(monitor(audio)))
             while True:
-                senden = asyncio.create_task(uebertrage(achse, args, laut, boxen))
-                boxen = None  # nach einem Abbruch neu suchen
-                aufgaben.append(senden)
-                await asyncio.wait({senden, ende}, return_when=asyncio.FIRST_COMPLETED)
-                if ende.done():
-                    sys.exit("\nAufnahme wurde beendet: " + applog.read_text())
-                log.warning("Übertragung unterbrochen", exc_info=senden.exception())
-                ton.sendet = False
-                melde(f"Unterbrochen: {senden.exception()}. Neuer Versuch in 3 s ...", "unterbrochen")
-                aufgaben.remove(senden)
+                sending = asyncio.create_task(stream(timeline, args, volume, speakers))
+                speakers = None  # search again after an interruption
+                tasks.append(sending)
+                await asyncio.wait({sending, end}, return_when=asyncio.FIRST_COMPLETED)
+                if end.done():
+                    raise MacTonError("capture", "Audio capture ended"
+                                      + ("" if APP_MODE else ": " + capture_log.read_text()))
+                log.warning("Streaming interrupted", exc_info=sending.exception())
+                audio.streaming = False
+                report("interrupted", f"Interrupted: {sending.exception()}. Retrying in 3 s ...")
+                tasks.remove(sending)
                 await asyncio.sleep(3)
         finally:
-            for a in aufgaben:
-                a.cancel()
-            await asyncio.gather(*aufgaben, return_exceptions=True)
-            server.close()  # schließt die Verbindung, MacTon.app beendet sich dann selbst
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            server.close()  # closes the connection, whereupon the capture process quits
 
 
 if __name__ == "__main__":
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--name", default="Wohnzimmer", help="Name der Ausgabe, siehe --liste")
-    p.add_argument("--liste", action="store_true", help="gefundene Ausgaben anzeigen")
-    p.add_argument("--tauschen", action="store_true", help="links und rechts vertauschen")
-    p.add_argument("--lautstaerke", type=float, help="0-100, sonst unverändert")
-    p.add_argument("--lokal", action="store_true", help="Ton auch auf dem Mac ausgeben")
-    p.add_argument("--puffer", type=int, default=250, help="Puffer in ms")
-    p.add_argument("--probe", type=float, metavar="SEK", help="nur die Aufnahme testen, nichts senden")
-    p.add_argument("--app", action="store_true", help=argparse.SUPPRESS)
-    a = p.parse_args()
-    APP = a.app
-    if a.liste:
-        for name, boxen in asyncio.run(liste()).items():
-            print(json.dumps({"name": name, "paar": len(boxen) == 2}) if APP else
-                  name + (" (Stereopaar)" if len(boxen) == 2 else ""))
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--name", help="name of the output, see --list (default: the only one found)")
+    parser.add_argument("--list", action="store_true", help="show the outputs found")
+    parser.add_argument("--swap", action="store_true", help="swap left and right")
+    parser.add_argument("--volume", type=float, help="0-100, unchanged by default")
+    parser.add_argument("--local", action="store_true", help="also play the audio on the Mac")
+    parser.add_argument("--buffer", type=int, default=250, help="buffer in ms")
+    parser.add_argument("--probe", type=float, metavar="SEC", help="only test the capture, send nothing")
+    parser.add_argument("--app", action="store_true", help=argparse.SUPPRESS)
+    arguments = parser.parse_args()
+    APP_MODE = arguments.app
+    if arguments.list:
+        for output, members in asyncio.run(list_outputs()).items():
+            print(json.dumps({"name": output, "pair": len(members) == 2}) if APP_MODE else
+                  output + (" (stereo pair)" if len(members) == 2 else ""))
         sys.exit()
-    if APP:
-        PROTOKOLL = Path.home() / "Library/Logs/MacTon"
-        PROTOKOLL.mkdir(parents=True, exist_ok=True)
-    logging.basicConfig(filename=PROTOKOLL / "macton.log", filemode="w", level=logging.INFO,
+    if APP_MODE:
+        LOG_DIR = Path.home() / "Library/Logs/MacTon"
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+    logging.basicConfig(filename=LOG_DIR / "macton.log", filemode="w", level=logging.INFO,
                         format="%(asctime)s %(name)s %(levelname)s %(message)s")
     try:
-        asyncio.run(main(a))
+        asyncio.run(main(arguments))
     except (KeyboardInterrupt, asyncio.CancelledError):
-        melde("Beendet.", "ende")
-    except Exception as f:
-        log.exception("Abbruch")
-        melde(f"Fehler: {f}", "fehler")
+        report("end", "Stopped.")
+    except Exception as error:
+        log.exception("Aborted")
+        report("error", f"Error: {error}", code=getattr(error, "code", "other"), detail=str(error))
         sys.exit(1)

@@ -1,0 +1,39 @@
+/* Menu */
+"Volume" = "Lautstärke";
+"%d%%" = "%d %%";
+"Output: %@" = "Ausgabe: %@";
+"Output: not selected" = "Ausgabe: nicht gewählt";
+"%@ (stereo pair)" = "%@ (Stereopaar)";
+"%@ (not found)" = "%@ (nicht gefunden)";
+"Searching …" = "Suche …";
+"No speakers found" = "Keine Lautsprecher gefunden";
+"Swap Left and Right" = "Links und rechts tauschen";
+"Quit MacTon" = "MacTon beenden";
+
+/* Status */
+"Off, audio plays on the Mac" = "Aus, Ton kommt vom Mac";
+"Connecting …" = "Verbinde …";
+"Searching for speakers …" = "Suche Lautsprecher …";
+"Searching for “%@”. Allow network access if macOS asks." = "Suche „%@“. Netzwerkzugriff erlauben, falls macOS fragt.";
+"Playing on %@" = "Spielt auf %@";
+"Interrupted, reconnecting …" = "Unterbrochen, verbinde neu …";
+"Connected, but there is no audio" = "Verbunden, aber es kommt kein Ton an";
+"Please choose a speaker under “Output”" = "Bitte unter „Ausgabe“ einen Lautsprecher wählen";
+
+/* Errors */
+"“%@” not found. Is local network access allowed for MacTon?" = "„%@“ nicht gefunden. Lokales Netzwerk für MacTon erlaubt?";
+"No speakers found. Is local network access allowed for MacTon?" = "Keine Lautsprecher gefunden. Lokales Netzwerk für MacTon erlaubt?";
+"Only one speaker of the stereo pair is reachable" = "Vom Stereopaar ist nur eine Box erreichbar";
+"The audio capture has failed" = "Die Tonaufnahme ist fehlgeschlagen";
+"Audio capture could not start (error %d)" = "Tonaufnahme startet nicht (Fehler %d)";
+"Audio format not supported" = "Tonformat nicht unterstützt";
+"No connection to the sender" = "Keine Verbindung zum Sender";
+"The sender has quit" = "Der Sender wurde beendet";
+"Streaming has failed, see the log" = "Übertragung fehlgeschlagen, siehe Protokoll";
+"The app is damaged, please download it again" = "Die App ist beschädigt, bitte neu laden";
+
+/* Accessibility */
+"MacTon, on" = "MacTon, ein";
+"MacTon, off" = "MacTon, aus";
+"Stream to the speakers" = "An die Lautsprecher übertragen";
+"Speaker volume" = "Lautstärke der Lautsprecher";

@@ -1,0 +1,203 @@
+// Captures the Mac's system audio and sends it as PCM (44.1 kHz, 16 bit, stereo,
+// little endian) to a local Unix socket.
+//
+// Without arguments MacTon is a menu bar app (MenuBar.swift) that starts the sender itself.
+// Started by macton.py in Terminal: MacTon <socket path> [--local]
+//   --local  also play the audio on the Mac (muted there otherwise)
+import AppKit
+import AVFoundation
+import CoreAudio
+
+func logMessage(_ text: String) { FileHandle.standardError.write(Data((text + "\n").utf8)) }
+
+/// Error with a message that is shown to the user.
+struct MacTonError: Error, CustomStringConvertible { let description: String }
+
+func check(_ status: OSStatus, _ step: String) throws {
+    guard status != noErr else { return }
+    logMessage("\(step) failed: \(status)")
+    throw MacTonError(description: L("Audio capture could not start (error %d)", Int(status)))
+}
+
+func readProperty<T>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector, _ initial: T) throws -> T {
+    var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
+                                             mElement: kAudioObjectPropertyElementMain)
+    var value = initial
+    var size = UInt32(MemoryLayout<T>.size)
+    try withUnsafeMutablePointer(to: &value) {
+        try check(AudioObjectGetPropertyData(object, &address, 0, nil, &size, $0), "Reading property \(selector)")
+    }
+    return value
+}
+
+final class AudioCapture {
+    private let socket: Int32
+    private let playLocally: Bool
+    private let onDisconnect: () -> Void
+    private let queue = DispatchQueue(label: "macton.audio", qos: .userInteractive)
+    private var tap = AudioObjectID(kAudioObjectUnknown)
+    private var device = AudioObjectID(kAudioObjectUnknown)
+    private var ioProc: AudioDeviceIOProcID?
+    private let targetFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 44100,
+                                             channels: 2, interleaved: true)!
+
+    init(socket: Int32, playLocally: Bool, onDisconnect: @escaping () -> Void) {
+        self.socket = socket
+        self.playLocally = playLocally
+        self.onDisconnect = onDisconnect
+    }
+
+    func start() throws {
+        let output: AudioObjectID = try readProperty(AudioObjectID(kAudioObjectSystemObject),
+            kAudioHardwarePropertyDefaultOutputDevice, AudioObjectID(kAudioObjectUnknown))
+        let uid = try readProperty(output, kAudioDevicePropertyDeviceUID, "" as CFString) as String
+
+        let description = CATapDescription(stereoGlobalTapButExcludeProcesses: [])
+        description.name = "MacTon"
+        description.isPrivate = true
+        description.muteBehavior = playLocally ? .unmuted : .mutedWhenTapped
+        try check(AudioHardwareCreateProcessTap(description, &tap), "Creating the tap")
+
+        var streamFormat = try readProperty(tap, kAudioTapPropertyFormat, AudioStreamBasicDescription())
+        guard let sourceFormat = AVAudioFormat(streamDescription: &streamFormat),
+              let converter = AVAudioConverter(from: sourceFormat, to: targetFormat)
+        else { throw MacTonError(description: L("Audio format not supported")) }
+
+        let configuration: [String: Any] = [
+            kAudioAggregateDeviceNameKey: "MacTon",
+            kAudioAggregateDeviceUIDKey: "macton-" + UUID().uuidString,
+            kAudioAggregateDeviceMainSubDeviceKey: uid,
+            kAudioAggregateDeviceIsPrivateKey: true,
+            kAudioAggregateDeviceIsStackedKey: false,
+            kAudioAggregateDeviceTapAutoStartKey: true,
+            kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: uid]],
+            kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: description.uuid.uuidString,
+                                               kAudioSubTapDriftCompensationKey: true]],
+        ]
+        try check(AudioHardwareCreateAggregateDevice(configuration as CFDictionary, &device),
+                  "Creating the capture device")
+        try check(AudioDeviceCreateIOProcIDWithBlock(&ioProc, device, queue) { [weak self] _, input, _, _, _ in
+            self?.process(input, sourceFormat, converter)
+        }, "Preparing the capture")
+        try check(AudioDeviceStart(device, ioProc), "Starting the capture")
+        logMessage("Capturing: \(uid), \(Int(sourceFormat.sampleRate)) Hz, \(sourceFormat.channelCount) channels")
+    }
+
+    func stop() {
+        if device != kAudioObjectUnknown {
+            AudioDeviceStop(device, ioProc)
+            if let ioProc { AudioDeviceDestroyIOProcID(device, ioProc) }
+            AudioHardwareDestroyAggregateDevice(device)
+        }
+        if tap != kAudioObjectUnknown { AudioHardwareDestroyProcessTap(tap) }
+        ioProc = nil
+        device = AudioObjectID(kAudioObjectUnknown)
+        tap = AudioObjectID(kAudioObjectUnknown)
+    }
+
+    /// Stops for good. The shutdown releases a write that may be blocked.
+    func close() {
+        shutdown(socket, SHUT_RDWR)
+        stop()
+        queue.sync {}
+        Darwin.close(socket)
+    }
+
+    private func process(_ list: UnsafePointer<AudioBufferList>, _ sourceFormat: AVAudioFormat,
+                         _ converter: AVAudioConverter) {
+        // If the output device has inputs of its own, they come before the tap
+        let all = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: list))
+        let needed = sourceFormat.isInterleaved ? 1 : Int(sourceFormat.channelCount)
+        guard all.count >= needed else { return }
+        let tapped = AudioBufferList.allocate(maximumBuffers: needed)
+        defer { free(tapped.unsafeMutablePointer) }
+        for i in 0..<needed { tapped[i] = all[all.count - needed + i] }
+
+        guard let input = AVAudioPCMBuffer(pcmFormat: sourceFormat, bufferListNoCopy: tapped.unsafePointer),
+              input.frameLength > 0 else { return }
+        let capacity = AVAudioFrameCount(Double(input.frameLength) * 44100 / sourceFormat.sampleRate) + 64
+        guard let output = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: capacity) else { return }
+        var delivered = false
+        var error: NSError?
+        converter.convert(to: output, error: &error) { _, status in
+            if delivered { status.pointee = .noDataNow; return nil }
+            delivered = true
+            status.pointee = .haveData
+            return input
+        }
+        if let error { logMessage("Conversion failed: \(error)"); return }
+        send(output.int16ChannelData![0], byteCount: Int(output.frameLength) * 4)
+    }
+
+    private func send(_ samples: UnsafePointer<Int16>, byteCount: Int) {
+        var remaining = byteCount
+        var pointer = UnsafeRawPointer(samples)
+        while remaining > 0 {
+            let written = write(socket, pointer, remaining)
+            if written < 0 && errno == EINTR { continue }
+            if written <= 0 { DispatchQueue.main.async(execute: onDisconnect); return }
+            remaining -= written
+            pointer += written
+        }
+    }
+}
+
+func connectToSender(_ path: String) throws -> Int32 {
+    let failure = MacTonError(description: L("No connection to the sender"))
+    let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+    var address = sockaddr_un()
+    address.sun_family = sa_family_t(AF_UNIX)
+    let bytes = Array(path.utf8)
+    guard fd >= 0, bytes.count < MemoryLayout.size(ofValue: address.sun_path) else { throw failure }
+    withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: bytes) }
+    let result = withUnsafePointer(to: &address) {
+        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+            connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+        }
+    }
+    guard result == 0 else { throw failure }
+    return fd
+}
+
+/// Calls `action` when a different output device is selected on the Mac.
+func observeOutputDevice(_ action: @escaping () -> Void) {
+    var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+        mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+    AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main) { _, _ in action() }
+}
+
+/// Capture only, for use from Terminal.
+final class CaptureApp: NSObject, NSApplicationDelegate {
+    private var capture: AudioCapture?
+    private var disconnectSource: DispatchSourceRead?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let arguments = CommandLine.arguments
+        do {
+            let fd = try connectToSender(arguments[1])
+            // The sender never writes anything: readable means that it has quit
+            let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: .main)
+            source.setEventHandler { NSApp.terminate(nil) }
+            source.resume()
+            disconnectSource = source
+            let capture = AudioCapture(socket: fd, playLocally: arguments.contains("--local")) { NSApp.terminate(nil) }
+            self.capture = capture
+            try capture.start()
+        } catch {
+            logMessage("Error: \(error)")
+            capture?.stop()
+            exit(1)
+        }
+
+        observeOutputDevice { [weak self] in
+            logMessage("Output device changed")
+            self?.capture?.stop()
+            do { try self?.capture?.start() } catch { logMessage("Error: \(error)"); NSApp.terminate(nil) }
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        capture?.stop()
+        logMessage("Capture stopped")
+    }
+}

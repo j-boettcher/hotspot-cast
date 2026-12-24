@@ -1,0 +1,2 @@
+"NSAudioCaptureUsageDescription" = "MacTon überträgt den Ton deines Mac an deine AirPlay-Lautsprecher. Es wird nichts gespeichert.";
+"NSLocalNetworkUsageDescription" = "MacTon sucht deine AirPlay-Lautsprecher und überträgt den Ton an sie.";

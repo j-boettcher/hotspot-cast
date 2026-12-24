@@ -2,7 +2,7 @@
 .venv/
 __pycache__/
 *.log
-# wird mit aufnahme/bauen.sh erzeugt
+# created by app/build.sh
 MacTon.app/
-.bau/
+.build/
 dist/

@@ -1,0 +1,257 @@
+// Menu bar icon with on/off switch, volume slider and output selection.
+import AppKit
+
+final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let toggle = NSSwitch()
+    private let statusLabel = NSTextField(wrappingLabelWithString: "")
+    private let slider = NSSlider(value: 30, minValue: 0, maxValue: 100, target: nil, action: nil)
+    private let percentLabel = NSTextField(labelWithString: "")
+    private let outputItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let outputMenu = NSMenu()
+    private var stream: Stream?
+    private var outputs: [Output] = []
+    private var isSearching = false
+    private var startAfterSearch = false
+    private let defaults = UserDefaults.standard
+
+    private var target: String? {
+        get { defaults.string(forKey: "target") }
+        set { defaults.set(newValue, forKey: "target") }
+    }
+    /// Names of the pairs whose left and right sides are swapped
+    private var swappedPairs: [String] {
+        get { defaults.stringArray(forKey: "swappedPairs") ?? [] }
+        set { defaults.set(newValue, forKey: "swappedPairs") }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        defaults.register(defaults: ["volume": 30])
+        slider.integerValue = defaults.integer(forKey: "volume")
+        statusItem.autosaveName = "MacTon"
+        statusItem.menu = makeMenu()
+        show(L("Off, audio plays on the Mac"), on: false)
+        updateOutputMenu()
+        search()
+        observeOutputDevice { [weak self] in self?.stream?.outputDeviceChanged() }
+        if CommandLine.arguments.contains("--on") { turn(on: true) }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) { stream?.stop() }
+
+    // MARK: Controls
+
+    @objc private func toggled() { turn(on: toggle.state == .on) }
+
+    @objc private func volumeChanged() {
+        updatePercentLabel()
+        defaults.set(slider.integerValue, forKey: "volume")
+        stream?.setVolume(slider.integerValue)
+    }
+
+    private func turn(on: Bool) {
+        stream?.stop()
+        stream = nil
+        startAfterSearch = false
+        guard on else { show(L("Off, audio plays on the Mac"), on: false); return }
+        guard let target else {
+            // Nothing chosen yet: if there is only one output, use it after the search
+            startAfterSearch = true
+            show(L("Searching for speakers …"), on: true)
+            search()
+            return
+        }
+        show(L("Connecting …"), on: true)
+        do {
+            stream = try Stream(target: target, swapSides: swappedPairs.contains(target),
+                                volume: slider.integerValue) { [weak self] in self?.handle($0) }
+        } catch { show("\(error)", on: false) }
+    }
+
+    private func handle(_ event: Stream.Event) {
+        let name = target ?? ""
+        switch event {
+        case .searching: show(L("Searching for “%@”. Allow network access if macOS asks.", name), on: true)
+        case .playing: show(L("Playing on %@", name), on: true)
+        case .interrupted: show(L("Interrupted, reconnecting …"), on: true)
+        case .silence: show(L("Connected, but there is no audio"), on: true)
+        case .ended(let error):
+            stream = nil
+            show(error ?? L("Off, audio plays on the Mac"), on: false)
+        }
+    }
+
+    // MARK: Output selection
+
+    func menuWillOpen(_ menu: NSMenu) { search() }
+
+    private func search() {
+        guard !isSearching else { return }
+        isSearching = true
+        updateOutputMenu()
+        searchOutputs { [weak self] found in
+            guard let self else { return }
+            isSearching = false
+            if let found { outputs = found }
+            updateOutputMenu()
+            guard startAfterSearch else { return }
+            startAfterSearch = false
+            if outputs.count == 1 {
+                select(outputs[0].name, start: true)
+            } else if outputs.isEmpty {
+                show(L("No speakers found. Is local network access allowed for MacTon?"), on: false)
+            } else {
+                show(L("Please choose a speaker under “Output”"), on: false)
+            }
+        }
+    }
+
+    private func select(_ name: String, start: Bool) {
+        target = name
+        updateOutputMenu()
+        if start || stream != nil || startAfterSearch { turn(on: true) }
+    }
+
+    @objc private func outputSelected(_ item: NSMenuItem) {
+        guard let name = item.representedObject as? String, name != target else { return }
+        select(name, start: false)
+    }
+
+    @objc private func swapSides() {
+        guard let target else { return }
+        if swappedPairs.contains(target) {
+            swappedPairs.removeAll { $0 == target }
+        } else {
+            swappedPairs.append(target)
+        }
+        updateOutputMenu()
+        if stream != nil { turn(on: true) }
+    }
+
+    func updateOutputMenu() {
+        outputItem.title = target.map { L("Output: %@", $0) } ?? L("Output: not selected")
+        outputMenu.removeAllItems()
+        outputMenu.autoenablesItems = false
+        for output in outputs {
+            let item = NSMenuItem(title: output.isPair ? L("%@ (stereo pair)", output.name) : output.name,
+                                  action: #selector(outputSelected(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = output.name
+            item.state = output.name == target ? .on : .off
+            outputMenu.addItem(item)
+        }
+        func addNote(_ text: String) {
+            let item = NSMenuItem(title: text, action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            outputMenu.addItem(item)
+        }
+        if let target, !isSearching, !outputs.contains(where: { $0.name == target }) {
+            addNote(L("%@ (not found)", target))
+        }
+        if isSearching {
+            addNote(L("Searching …"))
+        } else if outputs.isEmpty {
+            addNote(L("No speakers found"))
+        }
+        outputMenu.addItem(.separator())
+        let swap = NSMenuItem(title: L("Swap Left and Right"), action: #selector(swapSides), keyEquivalent: "")
+        swap.target = self
+        swap.isEnabled = outputs.contains { $0.name == target && $0.isPair }
+        swap.state = target.map(swappedPairs.contains) == true ? .on : .off
+        outputMenu.addItem(swap)
+    }
+
+    // MARK: Appearance
+
+    func show(_ text: String, on: Bool) {
+        statusLabel.stringValue = text
+        toggle.state = on ? .on : .off
+        statusItem.button?.image = icon(on: on)
+        statusItem.button?.toolTip = "MacTon: " + text
+    }
+
+    private func updatePercentLabel() { percentLabel.stringValue = L("%d%%", slider.integerValue) }
+
+    func icon(on: Bool) -> NSImage? {
+        let configuration = NSImage.SymbolConfiguration(pointSize: 14, weight: .regular)
+        guard let speaker = NSImage(systemSymbolName: on ? "hifispeaker.fill" : "hifispeaker",
+                                    accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
+        else { return nil }
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
+            speaker.draw(at: NSPoint(x: (rect.width - speaker.size.width) / 2,
+                                     y: (rect.height - speaker.size.height) / 2),
+                         from: .zero, operation: .sourceOver, fraction: 1)
+            if !on {
+                let slash = NSBezierPath()
+                slash.move(to: NSPoint(x: 2, y: 16))
+                slash.line(to: NSPoint(x: 16, y: 2))
+                slash.lineCapStyle = .round
+                NSGraphicsContext.current?.compositingOperation = .destinationOut
+                slash.lineWidth = 4
+                slash.stroke()
+                NSGraphicsContext.current?.compositingOperation = .sourceOver
+                slash.lineWidth = 1.5
+                slash.stroke()
+            }
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = on ? L("MacTon, on") : L("MacTon, off")
+        return image
+    }
+
+    func makeMenu() -> NSMenu {
+        let title = NSTextField(labelWithString: "MacTon")
+        title.font = .systemFont(ofSize: 13, weight: .semibold)
+        statusLabel.font = .systemFont(ofSize: 11)
+        statusLabel.textColor = .secondaryLabelColor
+        statusLabel.preferredMaxLayoutWidth = 190
+        let volumeLabel = NSTextField(labelWithString: L("Volume"))
+        volumeLabel.font = .systemFont(ofSize: 11)
+        volumeLabel.textColor = .secondaryLabelColor
+        percentLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        percentLabel.alignment = .right
+        updatePercentLabel()
+        toggle.target = self
+        toggle.action = #selector(toggled)
+        toggle.setAccessibilityLabel(L("Stream to the speakers"))
+        slider.target = self
+        slider.action = #selector(volumeChanged)
+        slider.isContinuous = true
+        slider.setAccessibilityLabel(L("Speaker volume"))
+
+        let view = NSView(frame: NSRect(x: 0, y: 0, width: 270, height: 112))
+        for subview in [title, statusLabel, toggle, volumeLabel, slider, percentLabel] {
+            subview.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(subview)
+        }
+        NSLayoutConstraint.activate([
+            title.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 14),
+            title.topAnchor.constraint(equalTo: view.topAnchor, constant: 8),
+            toggle.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -14),
+            toggle.topAnchor.constraint(equalTo: view.topAnchor, constant: 10),
+            statusLabel.leadingAnchor.constraint(equalTo: title.leadingAnchor),
+            statusLabel.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 2),
+            statusLabel.trailingAnchor.constraint(lessThanOrEqualTo: toggle.leadingAnchor, constant: -8),
+            volumeLabel.leadingAnchor.constraint(equalTo: title.leadingAnchor),
+            volumeLabel.bottomAnchor.constraint(equalTo: slider.topAnchor, constant: -3),
+            slider.leadingAnchor.constraint(equalTo: title.leadingAnchor),
+            slider.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -8),
+            slider.trailingAnchor.constraint(equalTo: percentLabel.leadingAnchor, constant: -8),
+            percentLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -14),
+            percentLabel.centerYAnchor.constraint(equalTo: slider.centerYAnchor),
+            percentLabel.widthAnchor.constraint(equalToConstant: 44),
+        ])
+        let header = NSMenuItem()
+        header.view = view
+        let menu = NSMenu()
+        menu.delegate = self
+        menu.addItem(header)
+        menu.addItem(.separator())
+        outputItem.submenu = outputMenu
+        menu.addItem(outputItem)
+        menu.addItem(.separator())
+        menu.addItem(withTitle: L("Quit MacTon"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        return menu
+    }
+}

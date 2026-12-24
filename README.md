@@ -1,51 +1,58 @@
 # MacTon
 
-Überträgt den Ton des Mac live an einen HomePod, ein HomePod-Stereopaar oder andere
-AirPlay-Lautsprecher (getestet nur mit einem Stereopaar aus HomePod 2).
+Streams the Mac's audio live to a HomePod, a HomePod stereo pair or another AirPlay
+speaker (only tested with a stereo pair of HomePod 2).
 
-Das AirPlay von macOS scheitert, wenn die HomePods an der Internetfreigabe des Mac
-hängen: Die Zeitsynchronisation (PTP) unterstützt die Schnittstelle `bridge100` nicht
-(`kAPSNetworkClockError_TimelineIDMismatch`). MacTon umgeht das mit einem eigenen Sender.
+macOS's own AirPlay fails when the HomePods are connected through the Mac's Internet
+Sharing: its clock synchronisation (PTP) does not support the `bridge100` interface
+(`kAPSNetworkClockError_TimelineIDMismatch`). MacTon avoids this with its own sender.
 
-## Aufbau (Ordner `airplay-test`)
+## Structure (folder `airplay-test`)
 
-| Datei | Aufgabe |
+| File | Purpose |
 |---|---|
-| `aufnahme/Menueleiste.swift` | Symbol in der Menüleiste mit Ein/Aus und Lautstärke, startet `macton.py` |
-| `aufnahme/Aufnahme.swift` | greift den Systemton ab und schickt ihn an einen lokalen Socket |
-| `macton.py` | puffert den Ton und sendet ihn per pyatv an beide Boxen, je einen Kanal, synchron |
-| `aufnahme/icon.swift` | zeichnet das App-Icon `MacTon.icns` |
-| `MacTon.app` | die fertige App, erzeugt von `aufnahme/bauen.sh` |
-| `MacTon.command` | Start im Terminal, mit Pegelanzeige (Diagnose) |
-| `test_puffer.py` | Tests für Puffer, Uhrendrift und Gleichlauf, ohne Hardware |
-| `senden.py`, `testton.wav` | einzelne Datei an eine Box senden (Diagnose) |
+| `macton.py` | buffers the audio and sends it with pyatv to both speakers, one channel each, in sync |
+| `app/MenuBar.swift` | menu bar icon with switch, volume slider and output selection |
+| `app/Sender.swift` | runs `macton.py` and passes commands and events |
+| `app/AudioCapture.swift` | captures the system audio and sends it to a local socket |
+| `app/de.lproj`, `app/en.lproj` | texts of the app, see below |
+| `app/build.sh` | builds `MacTon.app` and the ZIP files |
+| `app/icon.swift` | draws the app icon `MacTon.icns` |
+| `MacTon.command` | starts MacTon in Terminal with a level meter (diagnostics) |
+| `test_buffer.py` | tests without hardware: buffer, clock drift, sync, output selection |
+| `send_file.py`, `test_tone.wav` | send a single file to one speaker (diagnostics) |
 
-## Bauen
+## Build
 
-Benötigt die Xcode Command Line Tools und uv (`brew install uv`).
+Requires the Xcode Command Line Tools and uv (`brew install uv`).
 
-    airplay-test/aufnahme/bauen.sh                 # MacTon.app für diesen Mac
-    airplay-test/aufnahme/bauen.sh --weitergabe    # ZIP-Dateien für andere Macs nach dist/
+    airplay-test/app/build.sh           # MacTon.app for this Mac
+    airplay-test/app/build.sh --dist    # ZIP files for other Macs, to dist/
 
-Python und pyatv sind in der App enthalten, sie läuft ohne diesen Ordner. Die Versionen
-stehen in `aufnahme/pakete-*.txt`. Für Intel sind `cryptography` und `zeroconf` älter,
-weil es neuere dort nicht mehr fertig gibt. Die App ist nicht von Apple beglaubigt.
+The app contains Python and pyatv and runs without this folder. The versions are pinned
+in `app/packages-*.txt`. For Intel, `cryptography` and `zeroconf` are older because there
+are no newer prebuilt versions. The app is not notarized by Apple.
 
-Beim ersten Einschalten fragt macOS nach der Systemaudio-Aufnahme und eventuell nach
-dem Zugriff aufs lokale Netzwerk, nach jedem Neubau unter Umständen erneut.
+macOS asks for permission to record system audio and possibly for local network access
+when streaming is turned on for the first time, and may do so again after every build.
 
-Für Tests und den Start im Terminal (`MacTon.command`, `test_puffer.py`):
+For the tests and for use in Terminal (`MacTon.command`, `test_buffer.py`):
 
     cd airplay-test
     python3.12 -m venv .venv
     .venv/bin/pip install -r requirements.txt
 
-## Benutzen
+## Use
 
-`MacTon.app` öffnen, auf das Lautsprecher-Symbol in der Menüleiste klicken und
-einschalten. Dabei als Ausgabe am Mac die **iMac-Lautsprecher** lassen,
-nicht den HomePod wählen. Protokoll: `~/Library/Logs/MacTon/macton.log`.
+Open `MacTon.app`, click the speaker icon in the menu bar and turn on the switch. Keep
+the Mac's own speakers selected as sound output, not the HomePod.
+Log file: `~/Library/Logs/MacTon/macton.log`.
 
-Wohin der Ton geht, steht im Menü unter „Ausgabe“. Bei einem Stereopaar lassen sich dort
-auch links und rechts tauschen. Geräte, die eine Kopplung oder ein Passwort verlangen,
-erscheinen nicht.
+The target is selected in the menu under "Output". For a stereo pair, left and right can
+be swapped there. Devices that need pairing or a password are not listed.
+
+## Languages
+
+The app is shown in German if macOS runs in German, otherwise in English. The English
+texts are in the code as `L("…")`, the German ones in `app/de.lproj`. The build fails if
+a translation is missing (`app/check_translations.py`).
