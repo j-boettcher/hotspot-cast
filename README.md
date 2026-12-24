@@ -7,7 +7,7 @@ macOS's own AirPlay fails when the HomePods are connected through the Mac's Inte
 Sharing: its clock synchronisation (PTP) does not support the `bridge100` interface
 (`kAPSNetworkClockError_TimelineIDMismatch`). HotspotCast avoids this with its own sender.
 
-## Structure (folder `airplay-test`)
+## Structure (folder `HotspotCast`)
 
 | File | Purpose |
 |---|---|
@@ -26,8 +26,8 @@ Sharing: its clock synchronisation (PTP) does not support the `bridge100` interf
 
 Requires the Xcode Command Line Tools and uv (`brew install uv`).
 
-    airplay-test/app/build.sh           # HotspotCast.app for this Mac
-    airplay-test/app/build.sh --dist    # ZIP files for other Macs, to dist/
+    HotspotCast/app/build.sh           # HotspotCast.app for this Mac
+    HotspotCast/app/build.sh --dist    # ZIP files for other Macs, to dist/
 
 The app contains Python and pyatv and runs without this folder. The versions are pinned
 in `app/packages-*.txt`. For Intel, `cryptography` and `zeroconf` are older because there
@@ -38,7 +38,7 @@ when streaming is turned on for the first time, and may do so again after every 
 
 For the tests and for use in Terminal (`HotspotCast.command`, `test_buffer.py`):
 
-    cd airplay-test
+    cd HotspotCast
     python3.12 -m venv .venv
     .venv/bin/pip install -r requirements.txt
 
