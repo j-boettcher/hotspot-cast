@@ -24,7 +24,7 @@ They include instructions in English and German. The Intel version is untested.
 | `app/MenuBar.swift` | menu bar icon with switch, volume slider and output selection |
 | `app/Sender.swift` | runs `hotspotcast.py` and passes commands and events |
 | `app/AudioCapture.swift` | captures the system audio and sends it to a local socket |
-| `app/de.lproj`, `app/en.lproj` | texts of the app, see below |
+| `app/*.lproj` | texts of the app, see below |
 | `app/build.sh` | builds `HotspotCast.app` and the ZIP files |
 | `app/icon.swift` | draws the app icon `HotspotCast.icns` |
 | `HotspotCast.command` | starts HotspotCast in Terminal with a level meter (diagnostics) |
@@ -62,9 +62,14 @@ be swapped there. Devices that need pairing or a password are not listed.
 
 ## Languages
 
-The app is shown in German if macOS runs in German, otherwise in English. The English
-texts are in the code as `L("…")`, the German ones in `app/de.lproj`. The build fails if
-a translation is missing (`app/check_translations.py`).
+The app is shown in the language of macOS if it is one of these: English, German, French,
+Russian, Simplified Chinese and Arabic. For other languages it is shown in English.
+
+The English texts are in the code as `L("…")`, the translations in `app/*.lproj`. The build
+fails if one is missing (`app/check_translations.py`). To add a language, copy a `.lproj`
+folder, translate it and add the language to `CFBundleLocalizations` in `app/build.sh`.
+French, Russian, Chinese and Arabic have not been reviewed by native speakers yet;
+corrections are welcome.
 
 ## License
 

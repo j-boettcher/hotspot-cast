@@ -1,0 +1,39 @@
+/* Menu */
+"Volume" = "Громкость";
+"%d%%" = "%d %%";
+"Output: %@" = "Вывод: %@";
+"Output: not selected" = "Вывод: не выбран";
+"%@ (stereo pair)" = "%@ (стереопара)";
+"%@ (not found)" = "%@ (не найдено)";
+"Searching …" = "Поиск…";
+"No speakers found" = "Колонки не найдены";
+"Swap Left and Right" = "Поменять местами левый и правый";
+"Quit HotspotCast" = "Завершить HotspotCast";
+
+/* Status */
+"Off, audio plays on the Mac" = "Выключено, звук идёт через Mac";
+"Connecting …" = "Подключение…";
+"Searching for speakers …" = "Поиск колонок…";
+"Searching for “%@”. Allow network access if macOS asks." = "Поиск «%@». Разрешите доступ к сети, если macOS спросит.";
+"Playing on %@" = "Воспроизведение на %@";
+"Interrupted, reconnecting …" = "Прервано, повторное подключение…";
+"Connected, but there is no audio" = "Подключено, но звук не поступает";
+"Please choose a speaker under “Output”" = "Выберите колонку в меню «Вывод»";
+
+/* Errors */
+"“%@” not found. Is local network access allowed for HotspotCast?" = "«%@» не найдено. Разрешён ли HotspotCast доступ к локальной сети?";
+"No speakers found. Is local network access allowed for HotspotCast?" = "Колонки не найдены. Разрешён ли HotspotCast доступ к локальной сети?";
+"Only one speaker of the stereo pair is reachable" = "Доступна только одна колонка стереопары";
+"The audio capture has failed" = "Сбой захвата звука";
+"Audio capture could not start (error %d)" = "Не удалось начать захват звука (ошибка %d)";
+"Audio format not supported" = "Формат звука не поддерживается";
+"No connection to the sender" = "Нет связи с модулем передачи";
+"The sender has quit" = "Модуль передачи завершил работу";
+"Streaming has failed, see the log" = "Сбой трансляции, см. журнал";
+"The app is damaged, please download it again" = "Приложение повреждено, загрузите его снова";
+
+/* Accessibility */
+"HotspotCast, on" = "HotspotCast, включено";
+"HotspotCast, off" = "HotspotCast, выключено";
+"Stream to the speakers" = "Транслировать на колонки";
+"Speaker volume" = "Громкость колонок";

@@ -1,0 +1,2 @@
+"NSAudioCaptureUsageDescription" = "HotspotCast diffuse le son de votre Mac sur vos enceintes AirPlay. Rien n’est enregistré.";
+"NSLocalNetworkUsageDescription" = "HotspotCast recherche vos enceintes AirPlay et leur transmet le son.";

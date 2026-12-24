@@ -1,0 +1,2 @@
+"NSAudioCaptureUsageDescription" = "HotspotCast передаёт звук вашего Mac на колонки AirPlay. Ничего не сохраняется.";
+"NSLocalNetworkUsageDescription" = "HotspotCast ищет ваши колонки AirPlay и передаёт на них звук.";

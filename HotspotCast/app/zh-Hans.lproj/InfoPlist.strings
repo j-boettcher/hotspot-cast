@@ -1,0 +1,2 @@
+"NSAudioCaptureUsageDescription" = "HotspotCast 会将 Mac 的声音传输到你的隔空播放扬声器，不会存储任何内容。";
+"NSLocalNetworkUsageDescription" = "HotspotCast 会搜索你的隔空播放扬声器，并将声音传输到这些扬声器。";

@@ -210,7 +210,8 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         volumeLabel.font = .systemFont(ofSize: 11)
         volumeLabel.textColor = .secondaryLabelColor
         percentLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
-        percentLabel.alignment = .right
+        percentLabel.alignment = layoutDirection == .rightToLeft ? .left : .right
+        statusLabel.alignment = layoutDirection == .rightToLeft ? .right : .left
         updatePercentLabel()
         toggle.target = self
         toggle.action = #selector(toggled)
@@ -221,8 +222,10 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         slider.setAccessibilityLabel(L("Speaker volume"))
 
         let view = NSView(frame: NSRect(x: 0, y: 0, width: 270, height: 112))
+        view.userInterfaceLayoutDirection = layoutDirection
         for subview in [title, statusLabel, toggle, volumeLabel, slider, percentLabel] {
             subview.translatesAutoresizingMaskIntoConstraints = false
+            subview.userInterfaceLayoutDirection = layoutDirection
             view.addSubview(subview)
         }
         NSLayoutConstraint.activate([
@@ -246,6 +249,8 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         header.view = view
         let menu = NSMenu()
         menu.delegate = self
+        menu.userInterfaceLayoutDirection = layoutDirection
+        outputMenu.userInterfaceLayoutDirection = layoutDirection
         menu.addItem(header)
         menu.addItem(.separator())
         outputItem.submenu = outputMenu

@@ -1,0 +1,39 @@
+/* Menu */
+"Volume" = "音量";
+"%d%%" = "%d%%";
+"Output: %@" = "输出：%@";
+"Output: not selected" = "输出：未选择";
+"%@ (stereo pair)" = "%@（立体声对）";
+"%@ (not found)" = "%@（未找到）";
+"Searching …" = "正在搜索…";
+"No speakers found" = "未找到扬声器";
+"Swap Left and Right" = "交换左右声道";
+"Quit HotspotCast" = "退出 HotspotCast";
+
+/* Status */
+"Off, audio plays on the Mac" = "已关闭，声音由 Mac 播放";
+"Connecting …" = "正在连接…";
+"Searching for speakers …" = "正在搜索扬声器…";
+"Searching for “%@”. Allow network access if macOS asks." = "正在搜索“%@”。如果 macOS 询问，请允许访问网络。";
+"Playing on %@" = "正在“%@”上播放";
+"Interrupted, reconnecting …" = "连接中断，正在重新连接…";
+"Connected, but there is no audio" = "已连接，但没有声音";
+"Please choose a speaker under “Output”" = "请在“输出”中选择扬声器";
+
+/* Errors */
+"“%@” not found. Is local network access allowed for HotspotCast?" = "未找到“%@”。是否已允许 HotspotCast 访问本地网络？";
+"No speakers found. Is local network access allowed for HotspotCast?" = "未找到扬声器。是否已允许 HotspotCast 访问本地网络？";
+"Only one speaker of the stereo pair is reachable" = "立体声对中只有一个扬声器可用";
+"The audio capture has failed" = "音频捕获失败";
+"Audio capture could not start (error %d)" = "无法开始音频捕获（错误 %d）";
+"Audio format not supported" = "不支持的音频格式";
+"No connection to the sender" = "无法连接到发送程序";
+"The sender has quit" = "发送程序已退出";
+"Streaming has failed, see the log" = "传输失败，请查看日志";
+"The app is damaged, please download it again" = "App 已损坏，请重新下载";
+
+/* Accessibility */
+"HotspotCast, on" = "HotspotCast，已打开";
+"HotspotCast, off" = "HotspotCast，已关闭";
+"Stream to the speakers" = "传输到扬声器";
+"Speaker volume" = "扬声器音量";

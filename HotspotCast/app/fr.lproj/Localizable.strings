@@ -1,0 +1,39 @@
+/* Menu */
+"Volume" = "Volume";
+"%d%%" = "%d %%";
+"Output: %@" = "Sortie : %@";
+"Output: not selected" = "Sortie : non sélectionnée";
+"%@ (stereo pair)" = "%@ (paire stéréo)";
+"%@ (not found)" = "%@ (introuvable)";
+"Searching …" = "Recherche…";
+"No speakers found" = "Aucune enceinte trouvée";
+"Swap Left and Right" = "Inverser gauche et droite";
+"Quit HotspotCast" = "Quitter HotspotCast";
+
+/* Status */
+"Off, audio plays on the Mac" = "Désactivé, le son sort sur le Mac";
+"Connecting …" = "Connexion…";
+"Searching for speakers …" = "Recherche d’enceintes…";
+"Searching for “%@”. Allow network access if macOS asks." = "Recherche de « %@ ». Autorisez l’accès au réseau si macOS le demande.";
+"Playing on %@" = "Lecture sur %@";
+"Interrupted, reconnecting …" = "Interrompu, reconnexion…";
+"Connected, but there is no audio" = "Connecté, mais aucun son n’est reçu";
+"Please choose a speaker under “Output”" = "Choisissez une enceinte sous « Sortie »";
+
+/* Errors */
+"“%@” not found. Is local network access allowed for HotspotCast?" = "« %@ » introuvable. L’accès au réseau local est-il autorisé pour HotspotCast ?";
+"No speakers found. Is local network access allowed for HotspotCast?" = "Aucune enceinte trouvée. L’accès au réseau local est-il autorisé pour HotspotCast ?";
+"Only one speaker of the stereo pair is reachable" = "Une seule enceinte de la paire stéréo est accessible";
+"The audio capture has failed" = "La capture audio a échoué";
+"Audio capture could not start (error %d)" = "Impossible de démarrer la capture audio (erreur %d)";
+"Audio format not supported" = "Format audio non pris en charge";
+"No connection to the sender" = "Aucune connexion au module d’envoi";
+"The sender has quit" = "Le module d’envoi s’est arrêté";
+"Streaming has failed, see the log" = "Échec de la diffusion, consultez le journal";
+"The app is damaged, please download it again" = "L’app est endommagée, veuillez la télécharger à nouveau";
+
+/* Accessibility */
+"HotspotCast, on" = "HotspotCast, activé";
+"HotspotCast, off" = "HotspotCast, désactivé";
+"Stream to the speakers" = "Diffuser sur les enceintes";
+"Speaker volume" = "Volume des enceintes";

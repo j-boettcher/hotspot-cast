@@ -8,7 +8,7 @@ set -eu
 setopt pipefail
 cd "${0:A:h}"
 [[ -f build.sh && -f ../hotspotcast.py ]] || { echo "Unexpected folder: $PWD"; exit 1 }
-VERSION=0.5
+VERSION=0.6
 PYTHON=3.12.16
 
 # Builds ../.build/work/HotspotCast.app. Only fixed paths below ../.build are ever deleted.
@@ -34,7 +34,7 @@ build() {  # <arm64|x86_64>
   # uv writes this Mac's folder into this file as well
   sed -i "" -E "s#/[^\" =]*/cpython-$PYTHON-macos-$uvarch-none#/install#g" $lib/_sysconfigdata__darwin_darwin.py
   cp ../hotspotcast.py HotspotCast.icns $res/
-  cp -R en.lproj de.lproj $res/
+  cp -R *.lproj $res/
   # Compile in advance: nothing may change inside the finished app, or the signature breaks
   "$HOST_PYTHON" -m compileall -q -j 0 --invalidation-mode unchecked-hash -s $res -p HotspotCast $res >/dev/null || true
 
@@ -43,7 +43,7 @@ build() {  # <arm64|x86_64>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
-<key>CFBundleLocalizations</key><array><string>en</string><string>de</string></array>
+<key>CFBundleLocalizations</key><array><string>en</string><string>de</string><string>fr</string><string>ru</string><string>zh-Hans</string><string>ar</string></array>
 <key>CFBundleExecutable</key><string>HotspotCast</string>
 <key>CFBundleIdentifier</key><string>local.hotspotcast</string>
 <key>CFBundleIconFile</key><string>HotspotCast</string>

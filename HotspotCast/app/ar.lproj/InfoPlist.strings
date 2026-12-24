@@ -1,0 +1,2 @@
+"NSAudioCaptureUsageDescription" = "يبث HotspotCast صوت الـ Mac إلى مكبرات صوت AirPlay لديك. لا يُحفظ أي شيء.";
+"NSLocalNetworkUsageDescription" = "يبحث HotspotCast عن مكبرات صوت AirPlay لديك ويبث الصوت إليها.";

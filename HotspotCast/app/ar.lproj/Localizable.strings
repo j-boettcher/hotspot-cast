@@ -1,0 +1,39 @@
+/* Menu */
+"Volume" = "مستوى الصوت";
+"%d%%" = "%d%%";
+"Output: %@" = "الإخراج: %@";
+"Output: not selected" = "الإخراج: لم يُحدَّد";
+"%@ (stereo pair)" = "%@ (زوج ستيريو)";
+"%@ (not found)" = "%@ (غير موجود)";
+"Searching …" = "جارٍ البحث…";
+"No speakers found" = "لم يُعثر على مكبرات صوت";
+"Swap Left and Right" = "تبديل اليسار واليمين";
+"Quit HotspotCast" = "إنهاء HotspotCast";
+
+/* Status */
+"Off, audio plays on the Mac" = "متوقف، الصوت يصدر من الـ Mac";
+"Connecting …" = "جارٍ الاتصال…";
+"Searching for speakers …" = "جارٍ البحث عن مكبرات صوت…";
+"Searching for “%@”. Allow network access if macOS asks." = "جارٍ البحث عن “%@”. اسمح بالوصول إلى الشبكة إذا طلب macOS ذلك.";
+"Playing on %@" = "قيد التشغيل على %@";
+"Interrupted, reconnecting …" = "انقطع الاتصال، جارٍ إعادة الاتصال…";
+"Connected, but there is no audio" = "متصل، ولكن لا يوجد صوت";
+"Please choose a speaker under “Output”" = "يُرجى اختيار مكبر صوت ضمن “الإخراج”";
+
+/* Errors */
+"“%@” not found. Is local network access allowed for HotspotCast?" = "لم يُعثر على “%@”. هل سُمح لـ HotspotCast بالوصول إلى الشبكة المحلية؟";
+"No speakers found. Is local network access allowed for HotspotCast?" = "لم يُعثر على مكبرات صوت. هل سُمح لـ HotspotCast بالوصول إلى الشبكة المحلية؟";
+"Only one speaker of the stereo pair is reachable" = "يمكن الوصول إلى مكبر صوت واحد فقط من زوج الستيريو";
+"The audio capture has failed" = "فشل التقاط الصوت";
+"Audio capture could not start (error %d)" = "تعذر بدء التقاط الصوت (خطأ %d)";
+"Audio format not supported" = "تنسيق الصوت غير مدعوم";
+"No connection to the sender" = "لا يوجد اتصال ببرنامج الإرسال";
+"The sender has quit" = "توقف برنامج الإرسال";
+"Streaming has failed, see the log" = "فشل البث، راجع السجل";
+"The app is damaged, please download it again" = "التطبيق تالف، يُرجى تنزيله مرة أخرى";
+
+/* Accessibility */
+"HotspotCast, on" = "HotspotCast، قيد التشغيل";
+"HotspotCast, off" = "HotspotCast، متوقف";
+"Stream to the speakers" = "البث إلى مكبرات الصوت";
+"Speaker volume" = "مستوى صوت مكبرات الصوت";
