@@ -1,0 +1,3 @@
+pyatv==0.18.0
+# srptools 2.x ist mit pyatv 0.18.0 nicht kompatibel
+srptools==1.0.1

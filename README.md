@@ -1,0 +1,34 @@
+# MacTon
+
+Überträgt den Ton des Mac live an ein HomePod-Stereopaar.
+
+Das AirPlay von macOS scheitert, wenn die HomePods an der Internetfreigabe des Mac
+hängen: Die Zeitsynchronisation (PTP) unterstützt die Schnittstelle `bridge100` nicht
+(`kAPSNetworkClockError_TimelineIDMismatch`). MacTon umgeht das mit einem eigenen Sender.
+
+## Aufbau (Ordner `airplay-test`)
+
+| Datei | Aufgabe |
+|---|---|
+| `aufnahme/MacTon.swift` | greift den Systemton ab und schickt ihn an einen lokalen Socket |
+| `macton.py` | puffert den Ton und sendet ihn per pyatv an beide Boxen, je einen Kanal, synchron |
+| `MacTon.command` | Start per Doppelklick |
+| `test_puffer.py` | Tests für Puffer, Uhrendrift und Gleichlauf, ohne Hardware |
+| `senden.py`, `testton.wav` | einzelne Datei an eine Box senden (Diagnose) |
+
+## Einrichten
+
+Benötigt macOS 14.4 oder neuer, Python 3.12 und die Xcode Command Line Tools.
+
+    cd airplay-test
+    python3.12 -m venv .venv
+    .venv/bin/pip install -r requirements.txt
+    ./aufnahme/bauen.sh
+
+Beim ersten Start fragt macOS nach der Berechtigung zur Systemaudio-Aufnahme,
+nach jedem Neubau der App erneut.
+
+## Benutzen
+
+`MacTon.command` starten und als Ausgabe am Mac die **iMac-Lautsprecher** lassen,
+nicht „Wohnzimmer“ wählen. Beenden mit Ctrl-C. Optionen: `macton.py --help`.
