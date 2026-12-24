@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="128" alt="HotspotCast app icon">
+
 # HotspotCast
 
 Streams the Mac's audio live to a HomePod, a HomePod stereo pair or another AirPlay
