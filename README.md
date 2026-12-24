@@ -14,7 +14,8 @@ Sharing: its clock synchronisation (PTP) does not support the `bridge100` interf
 ## Download
 
 Ready-made ZIP files are on the [releases page](https://github.com/j-boettcher/hotspot-cast/releases).
-They include instructions in English and German. The Intel version is untested.
+The app is available in six languages (see [Languages](#languages)), the included instructions
+in English and German. The Intel version is untested.
 
 ## Tested with
 
