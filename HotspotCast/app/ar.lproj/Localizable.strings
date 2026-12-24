@@ -8,6 +8,10 @@
 "Searching …" = "جارٍ البحث…";
 "No speakers found" = "لم يُعثر على مكبرات صوت";
 "Swap Left and Right" = "تبديل اليسار واليمين";
+"Exclude Apps" = "استبعاد التطبيقات";
+"Checked apps play on the Mac" = "التطبيقات المحددة تُشغّل على الـ Mac";
+"System Sounds" = "أصوات النظام";
+"Apps appear here once they use audio" = "تظهر التطبيقات هنا عند استخدامها للصوت";
 "Show Log" = "إظهار السجل";
 "Quit HotspotCast" = "إنهاء HotspotCast";
 "Open at Login" = "فتح عند تسجيل الدخول";

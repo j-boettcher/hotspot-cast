@@ -8,6 +8,10 @@
 "Searching …" = "Поиск…";
 "No speakers found" = "Колонки не найдены";
 "Swap Left and Right" = "Поменять местами левый и правый";
+"Exclude Apps" = "Исключить приложения";
+"Checked apps play on the Mac" = "Отмеченные приложения звучат на Mac";
+"System Sounds" = "Системные звуки";
+"Apps appear here once they use audio" = "Приложения появляются здесь, когда используют звук";
 "Show Log" = "Показать журнал";
 "Quit HotspotCast" = "Завершить HotspotCast";
 "Open at Login" = "Открывать при входе";

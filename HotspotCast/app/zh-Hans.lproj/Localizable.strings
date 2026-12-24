@@ -8,6 +8,10 @@
 "Searching …" = "正在搜索…";
 "No speakers found" = "未找到扬声器";
 "Swap Left and Right" = "交换左右声道";
+"Exclude Apps" = "排除 App";
+"Checked apps play on the Mac" = "勾选的 App 在 Mac 上播放";
+"System Sounds" = "系统声音";
+"Apps appear here once they use audio" = "App 使用声音后会显示在这里";
 "Show Log" = "显示日志";
 "Quit HotspotCast" = "退出 HotspotCast";
 "Open at Login" = "登录时打开";

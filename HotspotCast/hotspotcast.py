@@ -577,7 +577,8 @@ async def main(args) -> None:
                 print("Press Ctrl-C to quit.", flush=True)
                 capture_log.write_text("")
                 subprocess.run(["open", "-n", "-g", "--stderr", str(capture_log), str(ROOT / "HotspotCast.app"),
-                                "--args", path] + (["--local"] if args.local else []), check=True)
+                                "--args", path] + (["--local"] if args.local else [])
+                               + (["--exclude=" + args.exclude] if args.exclude else []), check=True)
             try:
                 await asyncio.wait_for(connected.wait(), 15)
             except asyncio.TimeoutError:
@@ -614,6 +615,8 @@ if __name__ == "__main__":
     parser.add_argument("--swap", action="store_true", help="swap left and right")
     parser.add_argument("--volume", type=float, help="0-100, unchanged by default")
     parser.add_argument("--local", action="store_true", help="also play the audio on the Mac")
+    parser.add_argument("--exclude", metavar="IDS", help="apps that keep playing on the Mac: bundle IDs, "
+                        "separated by commas (systemsoundserverd = alert sounds)")
     parser.add_argument("--buffer", type=int, default=250, help="buffer in ms")
     parser.add_argument("--latency", type=int, default=LATENCY_MS, help="time from sending to playing in ms")
     parser.add_argument("--pause-after", type=float, default=PAUSE_AFTER, metavar="SEC",

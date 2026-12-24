@@ -24,6 +24,7 @@ GUT ZU WISSEN
 
 - Der Ton kommt etwa eine Sekunde verzögert: gut für Musik, ungeeignet für Videos.
 - Die Lautstärketasten des Mac regeln die Lautsprecher, solange HotspotCast überträgt. Danach bekommt der Mac seine eigene Lautstärke zurück.
+- „Apps ausschließen“: Apps und Systemtöne mit Häkchen spielen auf dem Mac statt auf den Lautsprechern.
 - Nach 5 Minuten Stille gibt HotspotCast die Lautsprecher frei. Läuft länger als eine Sekunde Ton, geht es weiter.
 - Links und rechts sind vertauscht: Ausgabe > "Links und rechts tauschen".
 - Geräte, die eine Kopplung oder ein Passwort verlangen, erscheinen nicht.

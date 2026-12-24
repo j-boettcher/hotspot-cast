@@ -24,6 +24,7 @@ GOOD TO KNOW
 
 - The audio is delayed by about a second: good for music, unsuitable for videos.
 - The Mac's volume keys control the speakers while HotspotCast is streaming. Afterwards, the Mac gets its own volume back.
+- "Exclude Apps": checked apps and system sounds play on the Mac instead of the speakers.
 - After 5 minutes of silence, HotspotCast releases the speakers. It continues when audio plays for more than a second.
 - Left and right are the wrong way round: Output > "Swap Left and Right".
 - Devices that need pairing or a password are not listed.

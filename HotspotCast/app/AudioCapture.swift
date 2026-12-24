@@ -2,8 +2,9 @@
 // little endian) to a local Unix socket.
 //
 // Without arguments HotspotCast is a menu bar app (MenuBar.swift) that starts the sender itself.
-// Started by hotspotcast.py in Terminal: HotspotCast <socket path> [--local]
-//   --local  also play the audio on the Mac (muted there otherwise)
+// Started by hotspotcast.py in Terminal: HotspotCast <socket path> [--local] [--exclude=<bundle IDs>]
+//   --local    also play the audio on the Mac (muted there otherwise)
+//   --exclude  apps that keep playing on the Mac, separated by commas
 import AppKit
 import AVFoundation
 import CoreAudio
@@ -34,6 +35,10 @@ final class AudioCapture {
     private let socket: Int32
     private let playLocally: Bool
     private let onDisconnect: () -> Void
+    /// Bundle IDs of the apps that are not captured and keep playing on the Mac
+    var excludedApps: Set<String> { didSet { updateTap() } }
+    private var description: CATapDescription?
+    private var processListener: AudioObjectPropertyListenerBlock?
     private let queue = DispatchQueue(label: "hotspotcast.audio", qos: .userInteractive)
     private var tap = AudioObjectID(kAudioObjectUnknown)
     private var device = AudioObjectID(kAudioObjectUnknown)
@@ -41,9 +46,10 @@ final class AudioCapture {
     private let targetFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 44100,
                                              channels: 2, interleaved: true)!
 
-    init(socket: Int32, playLocally: Bool, onDisconnect: @escaping () -> Void) {
+    init(socket: Int32, playLocally: Bool, excludedApps: Set<String>, onDisconnect: @escaping () -> Void) {
         self.socket = socket
         self.playLocally = playLocally
+        self.excludedApps = excludedApps
         self.onDisconnect = onDisconnect
     }
 
@@ -52,11 +58,13 @@ final class AudioCapture {
             kAudioHardwarePropertyDefaultOutputDevice, AudioObjectID(kAudioObjectUnknown))
         let uid = try readProperty(output, kAudioDevicePropertyDeviceUID, "" as CFString) as String
 
-        let description = CATapDescription(stereoGlobalTapButExcludeProcesses: [])
+        let description = CATapDescription(stereoGlobalTapButExcludeProcesses: excludedProcesses)
         description.name = "HotspotCast"
         description.isPrivate = true
         description.muteBehavior = playLocally ? .unmuted : .mutedWhenTapped
         try check(AudioHardwareCreateProcessTap(description, &tap), "Creating the tap")
+        self.description = description
+        processListener = AudioApps.observe { [weak self] in self?.updateTap() }
 
         var streamFormat = try readProperty(tap, kAudioTapPropertyFormat, AudioStreamBasicDescription())
         guard let sourceFormat = AVAudioFormat(streamDescription: &streamFormat),
@@ -84,6 +92,9 @@ final class AudioCapture {
     }
 
     func stop() {
+        if let processListener { AudioApps.stopObserving(processListener) }
+        processListener = nil
+        description = nil
         if device != kAudioObjectUnknown {
             AudioDeviceStop(device, ioProc)
             if let ioProc { AudioDeviceDestroyIOProcID(device, ioProc) }
@@ -93,6 +104,23 @@ final class AudioCapture {
         ioProc = nil
         device = AudioObjectID(kAudioObjectUnknown)
         tap = AudioObjectID(kAudioObjectUnknown)
+    }
+
+    private var excludedProcesses: [AudioObjectID] {
+        excludedApps.isEmpty ? [] : AudioApps.processes().filter { excludedApps.contains($0.app) }.map(\.id).sorted()
+    }
+
+    /// Changes the excluded processes while capturing: apps start and quit.
+    private func updateTap() {
+        guard var description, tap != kAudioObjectUnknown else { return }
+        let processes = excludedProcesses
+        guard processes != description.processes.sorted() else { return }
+        description.processes = processes
+        var address = AudioObjectPropertyAddress(mSelector: kAudioTapPropertyDescription,
+            mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        let status = AudioObjectSetPropertyData(tap, &address, 0, nil, UInt32(MemoryLayout<CATapDescription>.size),
+                                                &description)
+        logMessage("Excluding \(processes.count) processes: \(status)")
     }
 
     /// Stops for good. The shutdown releases a write that may be blocked.
@@ -174,13 +202,17 @@ final class CaptureApp: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let arguments = CommandLine.arguments
         do {
+            let option = "--exclude="
+            let excluded = Set(arguments.first { $0.hasPrefix(option) }?.dropFirst(option.count)
+                .split(separator: ",").map(String.init) ?? [])
             let fd = try connectToSender(arguments[1])
             // The sender never writes anything: readable means that it has quit
             let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: .main)
             source.setEventHandler { NSApp.terminate(nil) }
             source.resume()
             disconnectSource = source
-            let capture = AudioCapture(socket: fd, playLocally: arguments.contains("--local")) { NSApp.terminate(nil) }
+            let capture = AudioCapture(socket: fd, playLocally: arguments.contains("--local"),
+                                       excludedApps: excluded) { NSApp.terminate(nil) }
             self.capture = capture
             try capture.start()
         } catch {

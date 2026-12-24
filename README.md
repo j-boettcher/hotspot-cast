@@ -34,6 +34,7 @@ HomePod update could break it.
 |---|---|
 | `hotspotcast.py` | buffers the audio and sends it with pyatv to both speakers, one channel each, in sync |
 | `app/MenuBar.swift` | menu bar icon with switch, volume slider and output selection |
+| `app/AudioApps.swift` | finds the apps behind the audio processes, for excluding them |
 | `app/MacVolume.swift` | lets the Mac's volume keys control the speakers |
 | `app/Sender.swift` | runs `hotspotcast.py` and passes commands and events |
 | `app/AudioCapture.swift` | captures the system audio and sends it to a local socket |
@@ -140,6 +141,10 @@ the menu start it automatically. It then waits up to 10 minutes until the speake
 While streaming, the Mac's volume keys and its volume slider in the Control Center control the
 speakers, without an extra permission. The Mac gets its own volume back afterwards. This does not
 work if the selected sound output has no adjustable volume, for example many HDMI displays.
+
+Apps checked under "Exclude Apps" keep playing on the Mac, for example alert sounds or calls. They
+use the Mac's volume, which is the same as that of the speakers while streaming. An app is listed
+once it has used audio.
 
 The target is selected in the menu under "Output". For a stereo pair, left and right can
 be swapped there. Devices that need pairing or a password are not listed.

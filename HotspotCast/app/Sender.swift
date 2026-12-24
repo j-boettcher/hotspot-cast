@@ -73,11 +73,14 @@ final class Stream {
     private var macVolume: MacVolume?  // while the Mac is muted
     private var errorText: String?
     private var stopped = false
+    var excludedApps: Set<String> { didSet { capture?.excludedApps = excludedApps } }
     private let onEvent: (Event) -> Void
 
-    init(target: String, swapSides: Bool, volume: Int, onEvent: @escaping (Event) -> Void) throws {
+    init(target: String, swapSides: Bool, volume: Int, excludedApps: Set<String>,
+         onEvent: @escaping (Event) -> Void) throws {
         self.target = target
         self.volume = volume
+        self.excludedApps = excludedApps
         self.onEvent = onEvent
         process = try senderProcess(["--name=" + target, "--volume", String(volume)] + (swapSides ? ["--swap"] : []))
         process.standardInput = input
@@ -168,7 +171,7 @@ final class Stream {
         case "socket":
             do {
                 let capture = AudioCapture(socket: try connectToSender(message["text"] ?? ""),
-                                           playLocally: false) { [weak self] in
+                                           playLocally: false, excludedApps: excludedApps) { [weak self] in
                     self?.end(L("No connection to the sender"))
                 }
                 self.capture = capture

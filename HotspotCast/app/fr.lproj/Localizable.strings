@@ -8,6 +8,10 @@
 "Searching …" = "Recherche…";
 "No speakers found" = "Aucune enceinte trouvée";
 "Swap Left and Right" = "Inverser gauche et droite";
+"Exclude Apps" = "Exclure des apps";
+"Checked apps play on the Mac" = "Les apps cochées jouent sur le Mac";
+"System Sounds" = "Sons du système";
+"Apps appear here once they use audio" = "Les apps apparaissent ici dès qu’elles utilisent le son";
 "Show Log" = "Afficher le journal";
 "Quit HotspotCast" = "Quitter HotspotCast";
 "Open at Login" = "Ouvrir à la connexion";

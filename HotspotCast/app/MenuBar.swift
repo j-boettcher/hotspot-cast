@@ -10,6 +10,8 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItem
     private let percentLabel = NSTextField(labelWithString: "")
     private let outputItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let outputMenu = NSMenu()
+    private let excludeItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let excludeMenu = NSMenu()
     private let loginItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let autoStartItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private var stream: Stream?
@@ -26,6 +28,12 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItem
     private var swappedPairs: [String] {
         get { defaults.stringArray(forKey: "swappedPairs") ?? [] }
         set { defaults.set(newValue, forKey: "swappedPairs") }
+    }
+
+    /// Bundle IDs of the apps that keep playing on the Mac
+    private var excludedApps: [String] {
+        get { defaults.stringArray(forKey: "excludedApps") ?? [] }
+        set { defaults.set(newValue, forKey: "excludedApps") }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -69,7 +77,8 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItem
         show(L("Connecting …"), on: true)
         do {
             stream = try Stream(target: target, swapSides: swappedPairs.contains(target),
-                                volume: slider.integerValue) { [weak self] in self?.handle($0) }
+                                volume: slider.integerValue,
+                                excludedApps: Set(excludedApps)) { [weak self] in self?.handle($0) }
         } catch { show("\(error)", on: false) }
     }
 
@@ -117,6 +126,50 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItem
         autoStartItem.state = defaults.bool(forKey: "autoStart") ? .on : .off
     }
 
+    // MARK: Excluded apps
+
+    @objc private func toggleExcluded(_ item: NSMenuItem) {
+        guard let app = item.representedObject as? String else { return }
+        if excludedApps.contains(app) { excludedApps.removeAll { $0 == app } } else { excludedApps.append(app) }
+        stream?.excludedApps = Set(excludedApps)
+        updateExcludeMenu()
+    }
+
+    func updateExcludeMenu() {
+        excludeMenu.removeAllItems()
+        excludeMenu.autoenablesItems = false
+        func addNote(_ text: String) {
+            let item = NSMenuItem(title: text, action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            excludeMenu.addItem(item)
+        }
+        func add(_ app: String, _ name: String) {
+            let item = NSMenuItem(title: name, action: #selector(toggleExcluded(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = app
+            item.state = excludedApps.contains(app) ? .on : .off
+            excludeMenu.addItem(item)
+        }
+        addNote(L("Checked apps play on the Mac"))
+        add(AudioApps.systemSounds, L("System Sounds"))
+        // Apps with a Dock icon that have used audio, and those already excluded
+        var apps = Set(excludedApps)
+        for app in AudioApps.processes().map(\.app) where NSRunningApplication
+            .runningApplications(withBundleIdentifier: app).contains(where: { $0.activationPolicy == .regular }) {
+            apps.insert(app)
+        }
+        apps.insert("com.apple.FaceTime")
+        apps.remove(AudioApps.systemSounds)
+        let named = apps.map { app -> (app: String, name: String) in
+            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) else { return (app, app) }
+            return (app, FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: ""))
+        }
+        for entry in named.sorted(by: { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) {
+            add(entry.app, entry.name)
+        }
+        addNote(L("Apps appear here once they use audio"))
+    }
+
     // MARK: Log
 
     /// Written by hotspotcast.py
@@ -134,6 +187,7 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItem
 
     func menuWillOpen(_ menu: NSMenu) {
         updateStartItems()
+        updateExcludeMenu()
         search()
     }
 
@@ -308,6 +362,11 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItem
         menu.addItem(.separator())
         outputItem.submenu = outputMenu
         menu.addItem(outputItem)
+        excludeItem.title = L("Exclude Apps")
+        excludeItem.submenu = excludeMenu
+        excludeMenu.userInterfaceLayoutDirection = layoutDirection
+        updateExcludeMenu()
+        menu.addItem(excludeItem)
         menu.addItem(.separator())
         loginItem.title = L("Open at Login")
         loginItem.action = #selector(toggleLogin)
