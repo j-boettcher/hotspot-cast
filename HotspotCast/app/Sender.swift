@@ -45,6 +45,19 @@ func searchOutputs(_ completion: @escaping ([Output]?) -> Void) {
     }
 }
 
+/// Repeats `action` every `delay` seconds until it succeeds. Calls `failed` after the last attempt.
+/// `isCurrent` ends the attempts early when they are no longer needed.
+func retry(attempts: Int, delay: Double, isCurrent: @escaping () -> Bool, action: @escaping () throws -> Void,
+           failed: @escaping (Error) -> Void) {
+    guard isCurrent() else { return }
+    do { try action() } catch {
+        guard attempts > 1 else { failed(error); return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            retry(attempts: attempts - 1, delay: delay, isCurrent: isCurrent, action: action, failed: failed)
+        }
+    }
+}
+
 /// A running stream: sender (hotspotcast.py) plus audio capture.
 final class Stream {
     enum Event { case searching, connecting, playing, interrupted, silence, paused, ended(error: String?) }
@@ -55,6 +68,7 @@ final class Stream {
     private let output = Pipe()
     private var unread = Data()
     private var capture: AudioCapture?
+    private var captureRestarts = 0
     private var errorText: String?
     private var stopped = false
     private let onEvent: (Event) -> Void
@@ -95,9 +109,15 @@ final class Stream {
     }
 
     func outputDeviceChanged() {
-        guard let capture else { return }
-        capture.stop()
-        do { try capture.start() } catch { end("\(error)") }
+        captureRestarts += 1
+        let restart = captureRestarts
+        // Right after waking up or switching, the output device may not be ready yet
+        retry(attempts: 15, delay: 1, isCurrent: { [weak self] in
+            self?.capture != nil && self?.captureRestarts == restart
+        }, action: { [weak self] in
+            self?.capture?.stop()
+            try self?.capture?.start()
+        }, failed: { [weak self] in self?.end("\($0)") })
     }
 
     private func end(_ error: String?) {
