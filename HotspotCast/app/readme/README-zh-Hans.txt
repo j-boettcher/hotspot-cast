@@ -28,7 +28,7 @@
 - 如果左右声道相反：输出 > “交换左右声道”。
 - 需要配对或密码的设备不会显示。
 - 已使用 HomePod 2 立体声对和配备 M1 的 iMac 测试。Intel 版本已构建，但尚未测试。
-- 遇到问题时可查看日志：~/Library/Logs/HotspotCast/hotspotcast.log
+- 遇到问题时可查看日志：菜单中的“显示日志” (~/Library/Logs/HotspotCast/hotspotcast.log)
 - 源代码、新版本和问题反馈：https://github.com/j-boettcher/hotspot-cast
 
 HotspotCast 是采用 MIT 许可证的自由软件（见 LICENSE）。其中包含 Python、pyatv 和其他自由软件库，它们的许可证位于 App 内的 Contents/Resources/python/lib/python3.12。

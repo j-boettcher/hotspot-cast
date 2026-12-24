@@ -28,7 +28,7 @@ GOOD TO KNOW
 - Left and right are the wrong way round: Output > "Swap Left and Right".
 - Devices that need pairing or a password are not listed.
 - Tested with a stereo pair of HomePod 2 and an iMac with M1. The Intel version has been built but not tested yet.
-- Log file in case of problems: ~/Library/Logs/HotspotCast/hotspotcast.log
+- Log file in case of problems: "Show Log" in the menu (~/Library/Logs/HotspotCast/hotspotcast.log)
 - Source code, new versions and bug reports: https://github.com/j-boettcher/hotspot-cast
 
 HotspotCast is free software under the MIT License (see LICENSE). It contains Python, pyatv and other free libraries. Their licenses are inside the app under Contents/Resources/python/lib/python3.12.

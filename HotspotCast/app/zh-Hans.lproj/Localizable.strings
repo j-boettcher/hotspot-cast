@@ -8,6 +8,7 @@
 "Searching …" = "正在搜索…";
 "No speakers found" = "未找到扬声器";
 "Swap Left and Right" = "交换左右声道";
+"Show Log" = "显示日志";
 "Quit HotspotCast" = "退出 HotspotCast";
 "Open at Login" = "登录时打开";
 "Start Streaming When Opened" = "打开时自动开始传输";

@@ -28,7 +28,7 @@ GUT ZU WISSEN
 - Links und rechts sind vertauscht: Ausgabe > "Links und rechts tauschen".
 - Geräte, die eine Kopplung oder ein Passwort verlangen, erscheinen nicht.
 - Getestet mit einem Stereopaar aus HomePod 2 und einem iMac mit M1. Die Intel-Version ist gebaut, aber noch nicht getestet.
-- Protokoll bei Problemen: ~/Library/Logs/HotspotCast/hotspotcast.log
+- Protokoll bei Problemen: „Protokoll anzeigen“ im Menü (~/Library/Logs/HotspotCast/hotspotcast.log)
 - Quellcode, neue Versionen und Fehlermeldungen: https://github.com/j-boettcher/hotspot-cast
 
 HotspotCast ist freie Software unter der MIT-Lizenz (siehe LICENSE). Es enthält Python, pyatv und andere freie Bibliotheken. Deren Lizenzen liegen in der App unter Contents/Resources/python/lib/python3.12.

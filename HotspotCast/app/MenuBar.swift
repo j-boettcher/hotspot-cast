@@ -2,7 +2,7 @@
 import AppKit
 import ServiceManagement
 
-final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let toggle = NSSwitch()
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
@@ -115,6 +115,19 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func updateStartItems() {
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
         autoStartItem.state = defaults.bool(forKey: "autoStart") ? .on : .off
+    }
+
+    // MARK: Log
+
+    /// Written by hotspotcast.py
+    private let logFile = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Logs/HotspotCast/hotspotcast.log")
+
+    @objc private func showLog() { NSWorkspace.shared.open(logFile) }
+
+    /// There is no log before the first start of the sender.
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        item.action != #selector(showLog) || FileManager.default.fileExists(atPath: logFile.path)
     }
 
     // MARK: Output selection
@@ -306,6 +319,7 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         updateStartItems()
         menu.addItem(.separator())
+        menu.addItem(withTitle: L("Show Log"), action: #selector(showLog), keyEquivalent: "").target = self
         menu.addItem(withTitle: L("Quit HotspotCast"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         return menu
     }

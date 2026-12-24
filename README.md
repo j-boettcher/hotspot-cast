@@ -130,7 +130,7 @@ To check the signature, run this command. It should show `Authority=HotspotCast 
 
 Open `HotspotCast.app`, click the speaker icon in the menu bar and turn on the switch. Keep
 the Mac's own speakers selected as sound output, not the HomePod.
-Log file: `~/Library/Logs/HotspotCast/hotspotcast.log`. `late` counts lost Wi-Fi packets that were
+"Show Log" in the menu opens the log file, `~/Library/Logs/HotspotCast/hotspotcast.log`. `late` counts lost Wi-Fi packets that were
 probably replaced too late. If it grows, a longer `LATENCY_MS` in `hotspotcast.py` helps.
 
 After 5 minutes of silence the speakers are released for other devices. Streaming continues

@@ -28,7 +28,7 @@ BON À SAVOIR
 - La gauche et la droite sont inversées : Sortie > « Inverser gauche et droite ».
 - Les appareils qui exigent un jumelage ou un mot de passe ne sont pas affichés.
 - Testé avec une paire stéréo de HomePod 2 et un iMac M1. La version Intel a été créée, mais pas encore testée.
-- Journal en cas de problème : ~/Library/Logs/HotspotCast/hotspotcast.log
+- Journal en cas de problème : « Afficher le journal » dans le menu (~/Library/Logs/HotspotCast/hotspotcast.log)
 - Code source, nouvelles versions et signalement d’erreurs : https://github.com/j-boettcher/hotspot-cast
 
 HotspotCast est un logiciel libre sous licence MIT (voir LICENSE). Il contient Python, pyatv et d’autres bibliothèques libres. Leurs licences se trouvent dans l’app sous Contents/Resources/python/lib/python3.12.

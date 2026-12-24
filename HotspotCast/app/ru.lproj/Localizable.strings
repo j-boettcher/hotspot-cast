@@ -8,6 +8,7 @@
 "Searching …" = "Поиск…";
 "No speakers found" = "Колонки не найдены";
 "Swap Left and Right" = "Поменять местами левый и правый";
+"Show Log" = "Показать журнал";
 "Quit HotspotCast" = "Завершить HotspotCast";
 "Open at Login" = "Открывать при входе";
 "Start Streaming When Opened" = "Начинать трансляцию при открытии";

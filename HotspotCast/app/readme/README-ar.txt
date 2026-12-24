@@ -29,7 +29,7 @@
 - لا تظهر الأجهزة التي تتطلب الاقتران أو كلمة سر.
 - اختُبر التطبيق مع زوج ستيريو من HomePod 2 وجهاز iMac بشريحة M1. أما إصدار Intel فقد جرى إنشاؤه ولكن لم يُختبر بعد.
 - ملف السجل عند حدوث مشكلات:
-~/Library/Logs/HotspotCast/hotspotcast.log
+"إظهار السجل" في القائمة (~/Library/Logs/HotspotCast/hotspotcast.log)
 - الكود المصدري والإصدارات الجديدة والإبلاغ عن الأخطاء: https://github.com/j-boettcher/hotspot-cast
 
 هذا التطبيق برنامج حر بموجب رخصة MIT (انظر LICENSE). وهو يحتوي على Python وpyatv ومكتبات حرة أخرى، وتوجد رخصها داخل التطبيق في Contents/Resources/python/lib/python3.12.
