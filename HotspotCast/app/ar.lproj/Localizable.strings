@@ -16,6 +16,8 @@
 "Short (good Wi-Fi only)" = "قصير (لشبكة Wi-Fi جيدة فقط)";
 "Normal" = "عادي";
 "Stable (weak Wi-Fi)" = "مستقر (لشبكة Wi-Fi ضعيفة)";
+"Check for New Versions" = "التحقق من وجود إصدارات جديدة";
+"Version %@ Is Available …" = "الإصدار %@ متاح…";
 "Show Log" = "إظهار السجل";
 "Quit HotspotCast" = "إنهاء HotspotCast";
 "Open at Login" = "فتح عند تسجيل الدخول";

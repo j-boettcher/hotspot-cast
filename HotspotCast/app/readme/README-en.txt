@@ -27,6 +27,7 @@ GOOD TO KNOW
 - The Mac's volume keys control the speakers while HotspotCast is streaming. Afterwards, the Mac gets its own volume back.
 - "Exclude Apps": checked apps and system sounds play on the Mac instead of the speakers.
 - After 5 minutes of silence, HotspotCast releases the speakers. It continues when audio plays for more than a second.
+- Once a day, HotspotCast asks GitHub for a newer version and shows it in the menu. Nothing is installed by itself. "Check for New Versions" turns this off.
 - Left and right are the wrong way round: Output > "Swap Left and Right".
 - Devices that need pairing or a password are not listed.
 - Tested with a stereo pair of HomePod 2 and an iMac with M1. The Intel version has been built but not tested yet.

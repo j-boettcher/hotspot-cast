@@ -27,6 +27,7 @@ GUT ZU WISSEN
 - Die Lautstärketasten des Mac regeln die Lautsprecher, solange HotspotCast überträgt. Danach bekommt der Mac seine eigene Lautstärke zurück.
 - „Apps ausschließen“: Apps und Systemtöne mit Häkchen spielen auf dem Mac statt auf den Lautsprechern.
 - Nach 5 Minuten Stille gibt HotspotCast die Lautsprecher frei. Läuft länger als eine Sekunde Ton, geht es weiter.
+- Einmal am Tag fragt HotspotCast bei GitHub nach einer neueren Version und zeigt sie im Menü an. Installiert wird nichts von selbst. „Nach neuen Versionen suchen“ schaltet das ab.
 - Links und rechts sind vertauscht: Ausgabe > "Links und rechts tauschen".
 - Geräte, die eine Kopplung oder ein Passwort verlangen, erscheinen nicht.
 - Getestet mit einem Stereopaar aus HomePod 2 und einem iMac mit M1. Die Intel-Version ist gebaut, aber noch nicht getestet.

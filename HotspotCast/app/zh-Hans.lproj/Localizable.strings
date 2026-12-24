@@ -16,6 +16,8 @@
 "Short (good Wi-Fi only)" = "短（仅限 Wi-Fi 良好时）";
 "Normal" = "正常";
 "Stable (weak Wi-Fi)" = "稳定（Wi-Fi 较弱时）";
+"Check for New Versions" = "检查新版本";
+"Version %@ Is Available …" = "版本 %@ 可用…";
 "Show Log" = "显示日志";
 "Quit HotspotCast" = "退出 HotspotCast";
 "Open at Login" = "登录时打开";

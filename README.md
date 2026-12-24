@@ -36,6 +36,7 @@ HomePod update could break it.
 | `app/MenuBar.swift` | menu bar icon with switch, volume slider and output selection |
 | `app/AudioApps.swift` | finds the apps behind the audio processes, for excluding them |
 | `app/MacVolume.swift` | lets the Mac's volume keys control the speakers |
+| `app/UpdateCheck.swift` | asks GitHub once a day for a newer version |
 | `app/Sender.swift` | runs `hotspotcast.py` and passes commands and events |
 | `app/AudioCapture.swift` | captures the system audio and sends it to a local socket |
 | `app/*.lproj` | texts of the app, see below |
@@ -148,6 +149,9 @@ once it has used audio.
 
 "Delay" in the menu sets how much time there is to replace lost Wi-Fi packets: Short (about
 0.75 s in total), Normal (1 s) or Stable (1.75 s). Changing it interrupts the audio briefly.
+
+Once a day, the app asks GitHub for a newer version and shows it in the menu. Nothing is downloaded
+by itself. "Check for New Versions" in the menu turns this off.
 
 The target is selected in the menu under "Output". For a stereo pair, left and right can
 be swapped there. Devices that need pairing or a password are not listed.

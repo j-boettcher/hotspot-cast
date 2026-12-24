@@ -15,6 +15,9 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItem
     private let delayMenu = NSMenu()
     private let loginItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let autoStartItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let updateItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let checkItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let updates = UpdateCheck(current: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")
     private var stream: Stream?
     private var outputs: [Output] = []
     private var isSearching = false
@@ -44,6 +47,7 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItem
         statusItem.menu = makeMenu()
         show(L("Off, audio plays on the Mac"), on: false)
         updateOutputMenu()
+        updates.start()
         search()
         observeOutputDevice { [weak self] in self?.stream?.outputDeviceChanged() }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil,
@@ -196,6 +200,21 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItem
         }
     }
 
+    // MARK: New versions
+
+    @objc private func showUpdate() { NSWorkspace.shared.open(UpdateCheck.page) }
+
+    @objc private func toggleUpdateCheck() {
+        updates.isEnabled.toggle()
+        updateUpdateItems()
+    }
+
+    func updateUpdateItems() {
+        checkItem.state = updates.isEnabled ? .on : .off
+        updateItem.isHidden = updates.newerVersion == nil
+        updateItem.title = L("Version %@ Is Available …", updates.newerVersion ?? "")
+    }
+
     // MARK: Log
 
     /// Written by hotspotcast.py
@@ -215,6 +234,7 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItem
         updateStartItems()
         updateExcludeMenu()
         updateDelayMenu()
+        updateUpdateItems()
         search()
     }
 
@@ -402,12 +422,18 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItem
         loginItem.action = #selector(toggleLogin)
         autoStartItem.title = L("Start Streaming When Opened")
         autoStartItem.action = #selector(toggleAutoStart)
-        for item in [loginItem, autoStartItem] {
+        checkItem.title = L("Check for New Versions")
+        checkItem.action = #selector(toggleUpdateCheck)
+        updateItem.action = #selector(showUpdate)
+        for item in [loginItem, autoStartItem, checkItem] {
             item.target = self
             menu.addItem(item)
         }
         updateStartItems()
         menu.addItem(.separator())
+        updateItem.target = self
+        menu.addItem(updateItem)
+        updateUpdateItems()
         menu.addItem(withTitle: L("Show Log"), action: #selector(showLog), keyEquivalent: "").target = self
         menu.addItem(withTitle: L("Quit HotspotCast"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         return menu

@@ -67,7 +67,7 @@ build() {  # <arm64|x86_64>
 </dict></plist>
 P
   swiftc -O -swift-version 5 -target "$arch-apple-macosx14.4" \
-    main.swift AudioApps.swift AudioCapture.swift MacVolume.swift Sender.swift MenuBar.swift Localization.swift -o $contents/MacOS/HotspotCast
+    main.swift AudioApps.swift AudioCapture.swift MacVolume.swift Sender.swift UpdateCheck.swift MenuBar.swift Localization.swift -o $contents/MacOS/HotspotCast
   strip -S $contents/MacOS/HotspotCast
   # Sign the included programs first, then the app as a whole
   find $res/python -type f \( -name '*.so' -o -name '*.dylib' -o -name python3.12 \) -print0 \

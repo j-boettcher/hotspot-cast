@@ -27,6 +27,7 @@ BON À SAVOIR
 - Les touches de volume du Mac règlent les enceintes pendant la diffusion. Ensuite, le Mac retrouve son propre volume.
 - « Exclure des apps » : les apps et les sons du système cochés sont lus sur le Mac au lieu des enceintes.
 - Après 5 minutes de silence, HotspotCast libère les enceintes. La diffusion reprend dès qu’un son dure plus d’une seconde.
+- Une fois par jour, HotspotCast demande à GitHub s’il existe une version plus récente et l’affiche dans le menu. Rien n’est installé automatiquement. « Rechercher les nouvelles versions » permet de désactiver cette fonction.
 - La gauche et la droite sont inversées : Sortie > « Inverser gauche et droite ».
 - Les appareils qui exigent un jumelage ou un mot de passe ne sont pas affichés.
 - Testé avec une paire stéréo de HomePod 2 et un iMac M1. La version Intel a été créée, mais pas encore testée.

@@ -16,6 +16,8 @@
 "Short (good Wi-Fi only)" = "Court (bon Wi-Fi uniquement)";
 "Normal" = "Normal";
 "Stable (weak Wi-Fi)" = "Stable (Wi-Fi faible)";
+"Check for New Versions" = "Rechercher les nouvelles versions";
+"Version %@ Is Available …" = "La version %@ est disponible…";
 "Show Log" = "Afficher le journal";
 "Quit HotspotCast" = "Quitter HotspotCast";
 "Open at Login" = "Ouvrir à la connexion";
