@@ -83,7 +83,7 @@ if [[ "${1:-}" == --dist ]]; then
     rm -rf ../.build/dist
     mkdir -p ../.build/dist/HotspotCast
     mv ../.build/work/HotspotCast.app ../.build/dist/HotspotCast/
-    cp README.txt ../.build/dist/HotspotCast/
+    cp README.txt ../../LICENSE ../.build/dist/HotspotCast/
     ditto -c -k --keepParent ../.build/dist/HotspotCast "../dist/HotspotCast-$VERSION-$name.zip"
   done
   ls -lh ../dist

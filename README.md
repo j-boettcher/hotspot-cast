@@ -7,6 +7,11 @@ macOS's own AirPlay fails when the HomePods are connected through the Mac's Inte
 Sharing: its clock synchronisation (PTP) does not support the `bridge100` interface
 (`kAPSNetworkClockError_TimelineIDMismatch`). HotspotCast avoids this with its own sender.
 
+## Download
+
+Ready-made ZIP files are on the [releases page](https://github.com/j-boettcher/hotspot-cast/releases).
+They include instructions in English and German. The Intel version is untested.
+
 ## Structure (folder `HotspotCast`)
 
 | File | Purpose |
