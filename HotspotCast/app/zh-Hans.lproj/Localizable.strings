@@ -9,6 +9,8 @@
 "No speakers found" = "未找到扬声器";
 "Swap Left and Right" = "交换左右声道";
 "Quit HotspotCast" = "退出 HotspotCast";
+"Open at Login" = "登录时打开";
+"Start Streaming When Opened" = "打开时自动开始传输";
 
 /* Status */
 "Off, audio plays on the Mac" = "已关闭，声音由 Mac 播放";
@@ -17,6 +19,7 @@
 "Searching for “%@”. Allow network access if macOS asks." = "正在搜索“%@”。如果 macOS 询问，请允许访问网络。";
 "Playing on %@" = "正在“%@”上播放";
 "Interrupted, reconnecting …" = "连接中断，正在重新连接…";
+"Paused, continues when audio plays" = "已暂停，有声音时会继续";
 "Connected, but there is no audio" = "已连接，但没有声音";
 "Please choose a speaker under “Output”" = "请在“输出”中选择扬声器";
 

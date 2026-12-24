@@ -9,6 +9,8 @@
 "No speakers found" = "Keine Lautsprecher gefunden";
 "Swap Left and Right" = "Links und rechts tauschen";
 "Quit HotspotCast" = "HotspotCast beenden";
+"Open at Login" = "Beim Anmelden öffnen";
+"Start Streaming When Opened" = "Übertragung beim Öffnen starten";
 
 /* Status */
 "Off, audio plays on the Mac" = "Aus, Ton kommt vom Mac";
@@ -17,6 +19,7 @@
 "Searching for “%@”. Allow network access if macOS asks." = "Suche „%@“. Netzwerkzugriff erlauben, falls macOS fragt.";
 "Playing on %@" = "Spielt auf %@";
 "Interrupted, reconnecting …" = "Unterbrochen, verbinde neu …";
+"Paused, continues when audio plays" = "Pausiert, läuft bei neuem Ton weiter";
 "Connected, but there is no audio" = "Verbunden, aber es kommt kein Ton an";
 "Please choose a speaker under “Output”" = "Bitte unter „Ausgabe“ einen Lautsprecher wählen";
 

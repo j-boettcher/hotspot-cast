@@ -9,6 +9,8 @@
 "No speakers found" = "Колонки не найдены";
 "Swap Left and Right" = "Поменять местами левый и правый";
 "Quit HotspotCast" = "Завершить HotspotCast";
+"Open at Login" = "Открывать при входе";
+"Start Streaming When Opened" = "Начинать трансляцию при открытии";
 
 /* Status */
 "Off, audio plays on the Mac" = "Выключено, звук идёт через Mac";
@@ -17,6 +19,7 @@
 "Searching for “%@”. Allow network access if macOS asks." = "Поиск «%@». Разрешите доступ к сети, если macOS спросит.";
 "Playing on %@" = "Воспроизведение на %@";
 "Interrupted, reconnecting …" = "Прервано, повторное подключение…";
+"Paused, continues when audio plays" = "Пауза, продолжится при появлении звука";
 "Connected, but there is no audio" = "Подключено, но звук не поступает";
 "Please choose a speaker under “Output”" = "Выберите колонку в меню «Вывод»";
 

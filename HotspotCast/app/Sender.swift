@@ -47,7 +47,7 @@ func searchOutputs(_ completion: @escaping ([Output]?) -> Void) {
 
 /// A running stream: sender (hotspotcast.py) plus audio capture.
 final class Stream {
-    enum Event { case searching, playing, interrupted, silence, ended(error: String?) }
+    enum Event { case searching, connecting, playing, interrupted, silence, paused, ended(error: String?) }
 
     private let target: String
     private let process: Process
@@ -75,6 +75,12 @@ final class Stream {
 
     func setVolume(_ volume: Int) {
         try? input.fileHandleForWriting.write(contentsOf: Data("volume \(volume)\n".utf8))
+    }
+
+    /// After sleep, the connections and the capture may be dead without an error.
+    func macDidWake() {
+        try? input.fileHandleForWriting.write(contentsOf: Data("wake\n".utf8))
+        outputDeviceChanged()
     }
 
     /// Hands the audio back to the Mac at once. The sender quits when its input closes.
@@ -127,6 +133,8 @@ final class Stream {
         case "playing": onEvent(.playing)
         case "interrupted": onEvent(.interrupted)
         case "silence": onEvent(.silence)
+        case "connecting": onEvent(.connecting)
+        case "paused": onEvent(.paused)
         case "error":
             switch message["code"] {
             case "not_found": errorText = L("“%@” not found. Is local network access allowed for HotspotCast?", target)

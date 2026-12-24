@@ -22,7 +22,8 @@ USE
 
 GOOD TO KNOW
 
-- The audio is delayed by just under a second: good for music, unsuitable for videos.
+- The audio is delayed by about a second: good for music, unsuitable for videos.
+- After 5 minutes of silence, HotspotCast releases the speakers. It continues when audio plays for more than a second.
 - Left and right are the wrong way round: Output > "Swap Left and Right".
 - Devices that need pairing or a password are not listed.
 - Tested with a stereo pair of HomePod 2 and an iMac with M1. The Intel version has been built but not tested yet.

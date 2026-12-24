@@ -1,5 +1,6 @@
 // Menu bar icon with on/off switch, volume slider and output selection.
 import AppKit
+import ServiceManagement
 
 final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -9,6 +10,8 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let percentLabel = NSTextField(labelWithString: "")
     private let outputItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let outputMenu = NSMenu()
+    private let loginItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let autoStartItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private var stream: Stream?
     private var outputs: [Output] = []
     private var isSearching = false
@@ -34,7 +37,9 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateOutputMenu()
         search()
         observeOutputDevice { [weak self] in self?.stream?.outputDeviceChanged() }
-        if CommandLine.arguments.contains("--on") { turn(on: true) }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil,
+                                                          queue: .main) { [weak self] _ in self?.stream?.macDidWake() }
+        if CommandLine.arguments.contains("--on") || defaults.bool(forKey: "autoStart") { turn(on: true) }
     }
 
     func applicationWillTerminate(_ notification: Notification) { stream?.stop() }
@@ -72,6 +77,8 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let name = target ?? ""
         switch event {
         case .searching: show(L("Searching for “%@”. Allow network access if macOS asks.", name), on: true)
+        case .connecting: show(L("Connecting …"), on: true)
+        case .paused: show(L("Paused, continues when audio plays"), on: true)
         case .playing: show(L("Playing on %@", name), on: true)
         case .interrupted: show(L("Interrupted, reconnecting …"), on: true)
         case .silence: show(L("Connected, but there is no audio"), on: true)
@@ -81,9 +88,34 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    // MARK: Automatic start
+
+    @objc private func toggleLogin() {
+        let service = SMAppService.mainApp
+        do {
+            if service.status == .enabled { try service.unregister() } else { try service.register() }
+        } catch { logMessage("Login item: \(error)") }
+        // The user has switched it off in System Settings before: only possible there again
+        if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+        updateStartItems()
+    }
+
+    @objc private func toggleAutoStart() {
+        defaults.set(!defaults.bool(forKey: "autoStart"), forKey: "autoStart")
+        updateStartItems()
+    }
+
+    private func updateStartItems() {
+        loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        autoStartItem.state = defaults.bool(forKey: "autoStart") ? .on : .off
+    }
+
     // MARK: Output selection
 
-    func menuWillOpen(_ menu: NSMenu) { search() }
+    func menuWillOpen(_ menu: NSMenu) {
+        updateStartItems()
+        search()
+    }
 
     private func search() {
         guard !isSearching else { return }
@@ -205,7 +237,7 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         title.font = .systemFont(ofSize: 13, weight: .semibold)
         statusLabel.font = .systemFont(ofSize: 11)
         statusLabel.textColor = .secondaryLabelColor
-        statusLabel.preferredMaxLayoutWidth = 190
+        statusLabel.preferredMaxLayoutWidth = 178  // up to the switch
         let volumeLabel = NSTextField(labelWithString: L("Volume"))
         volumeLabel.font = .systemFont(ofSize: 11)
         volumeLabel.textColor = .secondaryLabelColor
@@ -222,6 +254,7 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         slider.setAccessibilityLabel(L("Speaker volume"))
 
         let view = NSView(frame: NSRect(x: 0, y: 0, width: 270, height: 112))
+        view.autoresizingMask = .width  // the menu gets wider if an item needs it
         view.userInterfaceLayoutDirection = layoutDirection
         for subview in [title, statusLabel, toggle, volumeLabel, slider, percentLabel] {
             subview.translatesAutoresizingMaskIntoConstraints = false
@@ -255,6 +288,16 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         outputItem.submenu = outputMenu
         menu.addItem(outputItem)
+        menu.addItem(.separator())
+        loginItem.title = L("Open at Login")
+        loginItem.action = #selector(toggleLogin)
+        autoStartItem.title = L("Start Streaming When Opened")
+        autoStartItem.action = #selector(toggleAutoStart)
+        for item in [loginItem, autoStartItem] {
+            item.target = self
+            menu.addItem(item)
+        }
+        updateStartItems()
         menu.addItem(.separator())
         menu.addItem(withTitle: L("Quit HotspotCast"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         return menu

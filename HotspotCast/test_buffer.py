@@ -9,6 +9,87 @@ import hotspotcast
 from hotspotcast import FRAME_SIZE, RATE, LiveAudio, SpeakerAudio, Timeline, group_devices, stretch
 
 
+async def pausing():
+    """Alerts do not end the pause. Lasting sound does, from its start, and the delay recovers."""
+    audio, now = LiveAudio(), [0.0]
+    audio.clock = lambda: now[0]
+
+    def feed(value, seconds):
+        for _ in range(round(seconds * 100)):
+            now[0] += 0.01
+            audio.feed(array.array("h", [value] * 882).tobytes())
+
+    waiting = asyncio.create_task(audio.wait_for_sound())
+    await asyncio.sleep(0)
+    feed(0, 60)
+    assert not audio.buffer
+    feed(5000, 0.6)  # alert
+    feed(0, 5)
+    await asyncio.sleep(0)
+    assert not waiting.done() and not audio.buffer
+    feed(7000, 1.1)
+    await waiting
+    feed(7000, 1.5)  # while connecting
+    audio.clear()  # Timeline.reset() on connecting
+    samples = array.array("h", await audio.readframes(352))
+    samples.byteswap()
+    assert samples[0] == 7000 and 2500 < len(audio.buffer) / FRAME_SIZE / RATE * 1000 < 2620
+
+    async def play(value, seconds):
+        for _ in range(round(seconds * 100)):
+            feed(value, 0.01)
+            while len(audio.buffer) // FRAME_SIZE > audio.target:
+                await audio.readframes(352)
+
+    await play(7000, 20)
+    assert audio.target > 2 * RATE  # nothing audible is skipped
+    await play(0, 5)
+    assert audio.target == audio.normal and len(audio.buffer) // FRAME_SIZE < audio.normal + 1000
+    assert audio.gaps == 0 and audio.dropped == 0
+    print("Pausing ok")
+
+
+async def reconnecting():
+    """The main loop with a simulated connection: silence, sound, error, sleep, end."""
+    audio, events, connections = LiveAudio(), [], []
+    timeline, wake, fail, finish = Timeline(audio), asyncio.Event(), asyncio.Event(), asyncio.Event()
+
+    async def fake_stream(timeline, args, volume, speakers):
+        connections.append(list(speakers))
+        speakers[:] = ["speaker"]
+        await fail.wait()
+        fail.clear()
+        raise ConnectionError("lost")
+
+    async def sound(seconds, value=9000):
+        for _ in range(round(seconds * 50)):
+            audio.feed(array.array("h", [value] * 1764).tobytes())
+            await asyncio.sleep(0.02)
+
+    originals = hotspotcast.stream, hotspotcast.report
+    hotspotcast.stream, hotspotcast.report = fake_stream, lambda event, text, **_: events.append(event)
+    try:
+        end = asyncio.create_task(finish.wait())
+        loop = asyncio.create_task(hotspotcast.keep_streaming(
+            timeline, SimpleNamespace(pause_after=1.5), None, [], end, wake))
+        await sound(0.5)
+        await sound(3, 0)
+        assert events == ["paused"] and len(connections) == 1, events
+        await sound(1.5)
+        assert events == ["paused", "connecting"] and connections[1] == ["speaker"], events
+        fail.set()  # connection lost while playing: search again after 3 s
+        await sound(3.5)
+        assert events[2:] == ["interrupted"] and connections[2] == [], (events, connections)
+        wake.set()  # the Mac was asleep
+        await sound(3.5)
+        assert events[3:] == ["interrupted"] and connections[3] == [] and not wake.is_set()
+        finish.set()
+        await asyncio.wait_for(loop, 1)
+    finally:
+        hotspotcast.stream, hotspotcast.report = originals
+    print("Reconnecting ok")
+
+
 async def drift(ppm, seconds=3600):
     audio = LiveAudio()
     block = bytes(array.array("h", [1000] * 1024))
@@ -122,6 +203,8 @@ def run_drift(ppm):
 if __name__ == "__main__":
     asyncio.run(basics())
     asyncio.run(sync())
+    asyncio.run(pausing())
+    asyncio.run(reconnecting())
     grouping()
     asyncio.run(selection())
     with ProcessPoolExecutor(3) as pool:

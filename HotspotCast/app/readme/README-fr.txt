@@ -22,7 +22,8 @@ UTILISATION
 
 BON À SAVOIR
 
-- Le son est retardé d’un peu moins d’une seconde : bien pour la musique, inadapté aux vidéos.
+- Le son est retardé d’environ une seconde : bien pour la musique, inadapté aux vidéos.
+- Après 5 minutes de silence, HotspotCast libère les enceintes. La diffusion reprend dès qu’un son dure plus d’une seconde.
 - La gauche et la droite sont inversées : Sortie > « Inverser gauche et droite ».
 - Les appareils qui exigent un jumelage ou un mot de passe ne sont pas affichés.
 - Testé avec une paire stéréo de HomePod 2 et un iMac M1. La version Intel a été créée, mais pas encore testée.

@@ -66,7 +66,12 @@ For the tests and for use in Terminal (`HotspotCast.command`, `test_buffer.py`):
 
 Open `HotspotCast.app`, click the speaker icon in the menu bar and turn on the switch. Keep
 the Mac's own speakers selected as sound output, not the HomePod.
-Log file: `~/Library/Logs/HotspotCast/hotspotcast.log`.
+Log file: `~/Library/Logs/HotspotCast/hotspotcast.log`. `late` counts lost Wi-Fi packets that were
+probably replaced too late. If it grows, a longer `LATENCY_MS` in `hotspotcast.py` helps.
+
+After 5 minutes of silence the speakers are released for other devices. Streaming continues
+when audio plays for more than a second. "Open at Login" and "Start Streaming When Opened" in
+the menu start it automatically.
 
 The target is selected in the menu under "Output". For a stereo pair, left and right can
 be swapped there. Devices that need pairing or a password are not listed.

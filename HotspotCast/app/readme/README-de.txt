@@ -22,7 +22,8 @@ BENUTZEN
 
 GUT ZU WISSEN
 
-- Der Ton kommt knapp eine Sekunde verzögert: gut für Musik, ungeeignet für Videos.
+- Der Ton kommt etwa eine Sekunde verzögert: gut für Musik, ungeeignet für Videos.
+- Nach 5 Minuten Stille gibt HotspotCast die Lautsprecher frei. Läuft länger als eine Sekunde Ton, geht es weiter.
 - Links und rechts sind vertauscht: Ausgabe > "Links und rechts tauschen".
 - Geräte, die eine Kopplung oder ein Passwort verlangen, erscheinen nicht.
 - Getestet mit einem Stereopaar aus HomePod 2 und einem iMac mit M1. Die Intel-Version ist gebaut, aber noch nicht getestet.

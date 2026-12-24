@@ -9,6 +9,8 @@
 "No speakers found" = "Aucune enceinte trouvée";
 "Swap Left and Right" = "Inverser gauche et droite";
 "Quit HotspotCast" = "Quitter HotspotCast";
+"Open at Login" = "Ouvrir à la connexion";
+"Start Streaming When Opened" = "Démarrer la diffusion à l’ouverture";
 
 /* Status */
 "Off, audio plays on the Mac" = "Désactivé, le son sort sur le Mac";
@@ -17,6 +19,7 @@
 "Searching for “%@”. Allow network access if macOS asks." = "Recherche de « %@ ». Autorisez l’accès au réseau si macOS le demande.";
 "Playing on %@" = "Lecture sur %@";
 "Interrupted, reconnecting …" = "Interrompu, reconnexion…";
+"Paused, continues when audio plays" = "En pause, reprend dès qu’un son est joué";
 "Connected, but there is no audio" = "Connecté, mais aucun son n’est reçu";
 "Please choose a speaker under “Output”" = "Choisissez une enceinte sous « Sortie »";
 

@@ -9,6 +9,8 @@
 "No speakers found" = "لم يُعثر على مكبرات صوت";
 "Swap Left and Right" = "تبديل اليسار واليمين";
 "Quit HotspotCast" = "إنهاء HotspotCast";
+"Open at Login" = "فتح عند تسجيل الدخول";
+"Start Streaming When Opened" = "بدء البث عند الفتح";
 
 /* Status */
 "Off, audio plays on the Mac" = "متوقف، الصوت يصدر من الـ Mac";
@@ -17,6 +19,7 @@
 "Searching for “%@”. Allow network access if macOS asks." = "جارٍ البحث عن “%@”. اسمح بالوصول إلى الشبكة إذا طلب macOS ذلك.";
 "Playing on %@" = "قيد التشغيل على %@";
 "Interrupted, reconnecting …" = "انقطع الاتصال، جارٍ إعادة الاتصال…";
+"Paused, continues when audio plays" = "متوقف مؤقتًا، سيُستأنف عند تشغيل صوت";
 "Connected, but there is no audio" = "متصل، ولكن لا يوجد صوت";
 "Please choose a speaker under “Output”" = "يُرجى اختيار مكبر صوت ضمن “الإخراج”";
 
