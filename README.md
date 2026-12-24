@@ -15,6 +15,8 @@ Sharing: its clock synchronisation (PTP) does not support the `bridge100` interf
 
 Ready-made ZIP files are on the [releases page](https://github.com/j-boettcher/hotspot-cast/releases).
 The app and the included instructions are available in six languages (see [Languages](#languages)). The Intel version is untested.
+macOS asks for the permissions again after every update. To avoid that, see
+[Keep the permissions after updates](#keep-the-permissions-after-updates).
 
 ## Tested with
 
@@ -54,13 +56,74 @@ in `app/packages-*.txt`. For Intel, `cryptography` and `zeroconf` are older beca
 are no newer prebuilt versions. The app is not notarized by Apple.
 
 macOS asks for permission to record system audio and possibly for local network access
-when streaming is turned on for the first time, and may do so again after every build.
+when streaming is turned on for the first time, and may do so again after every build. The next
+section shows how to avoid that.
 
 For the tests and for use in Terminal (`HotspotCast.command`, `test_buffer.py`):
 
     cd HotspotCast
     python3.12 -m venv .venv
     .venv/bin/pip install -r requirements.txt
+
+## Keep the permissions after updates
+
+macOS ties the permissions for system audio and the local network to the app's signature.
+HotspotCast is not signed with an Apple developer certificate, so macOS treats every new version
+as a different app and asks again. If you sign it with your own certificate, macOS recognizes new
+versions. This is free and optional, and you do not need an Apple developer account.
+
+### 1. Create a certificate (once)
+
+1. Open Keychain Access:
+
+       open "/System/Library/CoreServices/Applications/Keychain Access.app"
+
+2. In the menu bar, choose **Keychain Access > Certificate Assistant > Create a Certificate…**
+3. Fill in the form and click **Create**:
+
+   | Field | Value |
+   |---|---|
+   | Name | `HotspotCast Signing` (exactly like this) |
+   | Identity Type | Self Signed Root |
+   | Certificate Type | Code Signing |
+
+To check it, run this command. It should list `HotspotCast Signing`. The note
+`CSSMERR_TP_NOT_TRUSTED` is normal for a self-signed certificate.
+
+    security find-identity -p codesigning
+
+### 2. Sign the app (after every download or build)
+
+**Downloaded ZIP file:** unpack it and sign the app before you move it to Applications. Adjust the
+path if you unpacked it somewhere else:
+
+    codesign --force --sign "HotspotCast Signing" ~/Downloads/HotspotCast/HotspotCast.app
+
+**Built from source:** `HotspotCast/app/build.sh` uses the certificate automatically if it exists.
+Builds with `--dist` do not use it.
+
+If macOS asks whether `codesign` may use the key, enter your Mac password and choose
+**Always Allow**.
+
+### 3. Install the app
+
+Quit HotspotCast, move the signed app to Applications and open it. macOS asks for the permissions
+once more, because the signature has changed. After that, it should no longer ask as long as you
+sign every new version with the same certificate.
+
+To check the signature, run this command. It should show `Authority=HotspotCast Signing`.
+
+    codesign -dvv /Applications/HotspotCast.app
+
+### Good to know
+
+- **Only for your Mac:** other Macs do not know your certificate. Everyone creates their own.
+- **It does not replace notarization:** a downloaded app still has to be allowed once under
+  System Settings > Privacy & Security > "Open Anyway".
+- **Keep the private key to yourself.** Do not export or share it. Anyone who has it could sign
+  a program that your Mac takes for HotspotCast, including its permissions.
+- **Validity:** by default, the certificate is valid for one year. Then delete it, create a new
+  one with the same name and allow the permissions once more.
 
 ## Use
 
