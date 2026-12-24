@@ -8,7 +8,7 @@ set -eu
 setopt pipefail
 cd "${0:A:h}"
 [[ -f build.sh && -f ../hotspotcast.py ]] || { echo "Unexpected folder: $PWD"; exit 1 }
-VERSION=0.6.1
+VERSION=0.7
 PYTHON=3.12.16
 
 # Builds ../.build/work/HotspotCast.app. Only fixed paths below ../.build are ever deleted.

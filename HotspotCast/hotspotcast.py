@@ -10,8 +10,10 @@ import pyatv
 from pyatv.const import PairingRequirement, Protocol
 from pyatv.interface import MediaMetadata
 from pyatv.protocols import raop
+from pyatv.protocols.raop import timing
 from pyatv.protocols.raop.audio_source import AudioSource
-from pyatv.protocols.raop.stream_client import StreamClient
+from pyatv.protocols.raop.protocols import StreamContext
+from pyatv.protocols.raop.stream_client import ControlClient, StreamClient
 from pyatv.settings import MrpTunnel
 from pyatv.storage.memory_storage import MemoryStorage
 
@@ -19,6 +21,7 @@ ROOT = Path(__file__).resolve().parent
 LOG_DIR = ROOT  # ~/Library/Logs/HotspotCast when started by the app
 RATE, FRAME_SIZE = 44100, 4  # Hz, bytes per stereo frame
 PACKET_FRAMES = 352
+LATENCY_MS = 500  # from sending to playing: time to resend packets lost on Wi-Fi
 APP_MODE = False  # started by the menu bar app: report events as JSON lines
 log = logging.getLogger("hotspotcast")
 
@@ -164,8 +167,17 @@ class SpeakerAudio(AudioSource):
     def __init__(self, timeline: Timeline, channel: int | None):
         self.timeline, self.channel = timeline, channel
         self.context = None  # set by _send_audio
+        self.started = False
 
     async def readframes(self, nframes: int) -> bytes:
+        if not self.started:
+            # Connecting took a while since the timestamps were set. Start at the current time,
+            # or that while would be missing from the latency.
+            self.started = True
+            now = timing.ntp2ts(timing.ntp_now(), RATE)
+            log.info("Channel %s: connecting took %d ms", self.channel,
+                     (now - self.context.head_ts) * 1000 // RATE)
+            self.context.head_ts = max(self.context.head_ts, now)
         block = await self.timeline.read(self.context.head_ts, nframes)
         if self.channel is None:
             return block
@@ -184,6 +196,8 @@ class SpeakerAudio(AudioSource):
 
 _original_open_source = raop.open_source
 _original_send_audio = StreamClient.send_audio
+_original_reset = StreamContext.reset
+_original_resend = ControlClient._retransmit_lost_packets
 
 
 async def _open_source(source, *args):
@@ -199,6 +213,27 @@ async def _send_audio(self, source, *args, **kwargs):
     return await _original_send_audio(self, source, *args, **kwargs)
 
 
+def _reset(self) -> None:
+    """pyatv always uses a latency of 1.5 s."""
+    _original_reset(self)
+    self.latency = LATENCY_MS * RATE // 1000
+
+
+class Resent:
+    """Statistics on packets that a speaker did not receive and requested again."""
+    packets = 0
+    oldest_ms = 0  # close to the latency means that they arrive too late
+
+
+def _resend(self, request, addr) -> None:
+    age = (self.context.rtpseq - request.lost_seqno) % 2**16 * PACKET_FRAMES * 1000 // RATE
+    Resent.packets += request.lost_packets
+    Resent.oldest_ms = max(Resent.oldest_ms, age)
+    _original_resend(self, request, addr)
+
+
+StreamContext.reset = _reset
+ControlClient._retransmit_lost_packets = _resend
 raop.open_source = _open_source
 StreamClient.send_audio = _send_audio
 
@@ -344,9 +379,11 @@ async def monitor(audio: LiveAudio) -> None:
             l, r = ("#" * min(15, round(15 * (p / 32768) ** 0.5)) for p in (left, right))
             print(f"\r\033[KLeft [{l:<15}]  Right [{r:<15}]  Gaps {audio.gaps}", end="", flush=True)
         if seconds % 10 == 0:
-            log.info("t=%ds buffer=%dms average=%dms gaps=%d corrections=%d dropped=%d level=%d/%d received=%d",
+            log.info("t=%ds buffer=%dms average=%dms gaps=%d corrections=%d dropped=%d level=%d/%d received=%d "
+                     "resent=%d oldest=%dms",
                      seconds, len(audio.buffer) // FRAME_SIZE * 1000 // RATE, audio.average * 1000 / RATE,
-                     audio.gaps, audio.corrections, audio.dropped, left, right, audio.received)
+                     audio.gaps, audio.corrections, audio.dropped, left, right, audio.received,
+                     Resent.packets, Resent.oldest_ms)
 
 
 async def wait_for_speakers(args) -> list:
@@ -447,10 +484,12 @@ if __name__ == "__main__":
     parser.add_argument("--volume", type=float, help="0-100, unchanged by default")
     parser.add_argument("--local", action="store_true", help="also play the audio on the Mac")
     parser.add_argument("--buffer", type=int, default=250, help="buffer in ms")
+    parser.add_argument("--latency", type=int, default=LATENCY_MS, help="time from sending to playing in ms")
     parser.add_argument("--probe", type=float, metavar="SEC", help="only test the capture, send nothing")
     parser.add_argument("--app", action="store_true", help=argparse.SUPPRESS)
     arguments = parser.parse_args()
     APP_MODE = arguments.app
+    LATENCY_MS = arguments.latency
     if arguments.list:
         for output, members in asyncio.run(list_outputs()).items():
             print(json.dumps({"name": output, "pair": len(members) == 2}) if APP_MODE else

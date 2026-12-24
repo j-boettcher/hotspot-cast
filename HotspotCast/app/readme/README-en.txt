@@ -22,7 +22,7 @@ USE
 
 GOOD TO KNOW
 
-- The audio is delayed by about 2 seconds: good for music, unsuitable for videos.
+- The audio is delayed by just under a second: good for music, unsuitable for videos.
 - Left and right are the wrong way round: Output > "Swap Left and Right".
 - Devices that need pairing or a password are not listed.
 - Tested with a stereo pair of HomePod 2 and an iMac with M1. The Intel version has been built but not tested yet.

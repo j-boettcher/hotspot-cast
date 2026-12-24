@@ -22,7 +22,7 @@ UTILISATION
 
 BON À SAVOIR
 
-- Le son est retardé d’environ 2 secondes : bien pour la musique, inadapté aux vidéos.
+- Le son est retardé d’un peu moins d’une seconde : bien pour la musique, inadapté aux vidéos.
 - La gauche et la droite sont inversées : Sortie > « Inverser gauche et droite ».
 - Les appareils qui exigent un jumelage ou un mot de passe ne sont pas affichés.
 - Testé avec une paire stéréo de HomePod 2 et un iMac M1. La version Intel a été créée, mais pas encore testée.
