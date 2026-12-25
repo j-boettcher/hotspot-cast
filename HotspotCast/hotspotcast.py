@@ -13,9 +13,10 @@ from pyatv.protocols import raop
 from pyatv.protocols.raop import timing
 from pyatv.protocols.raop.audio_source import AudioSource
 from pyatv.protocols.raop.protocols import StreamContext
-from pyatv.protocols.raop.stream_client import ControlClient, StreamClient
+from pyatv.protocols.raop.stream_client import AudioProtocol, ControlClient, StreamClient
 from pyatv.settings import MrpTunnel
 from pyatv.storage.memory_storage import MemoryStorage
+from pyatv.support.rtsp import RtspSession
 
 ROOT = Path(__file__).resolve().parent
 LOG_DIR = ROOT  # ~/Library/Logs/HotspotCast when started by the app
@@ -25,6 +26,7 @@ LATENCY_MS = 750  # from sending to playing: time to resend packets lost on Wi-F
 QUIET = 8  # samples up to this level count as silence (about -72 dB)
 SEARCH_FOR = 600  # s until the app gives up searching for the speakers
 SEARCH_PAUSE = 3  # s between two searches while waiting
+GOODBYE = 1  # s for a speaker to confirm the end of the stream
 PAUSE_AFTER = 300  # s of silence until the speakers are released
 APP_MODE = False  # started by the menu bar app: report events as JSON lines
 log = logging.getLogger("hotspotcast")
@@ -238,6 +240,7 @@ class SpeakerAudio(AudioSource):
         self.timeline, self.channel = timeline, channel
         self.context = None  # set by _send_audio
         self.started = False
+        self.error = None  # network error that ended the stream, set by _stream_data
 
     async def readframes(self, nframes: int) -> bytes:
         if not self.started:
@@ -266,6 +269,9 @@ class SpeakerAudio(AudioSource):
 
 _original_open_source = raop.open_source
 _original_send_audio = StreamClient.send_audio
+_original_stream_data = StreamClient._stream_data
+_original_error_received = AudioProtocol.error_received
+_original_teardown = RtspSession.teardown
 _original_reset = StreamContext.reset
 _original_resend = ControlClient._retransmit_lost_packets
 
@@ -281,6 +287,28 @@ async def _send_audio(self, source, *args, **kwargs):
         source.context = self.context
         source.timeline.speaker_started()
     return await _original_send_audio(self, source, *args, **kwargs)
+
+
+def _error_received(self, exc) -> None:
+    self.error = exc
+    _original_error_received(self, exc)
+
+
+async def _stream_data(self, source, transport) -> None:
+    """pyatv only logs a network error and then ends the stream as if the audio were over."""
+    protocol = transport.get_protocol()  # no longer available once the transport is closed
+    await _original_stream_data(self, source, transport)
+    if isinstance(source, SpeakerAudio):
+        source.error = getattr(protocol, "error", None)
+
+
+async def _teardown(self, rtsp_session) -> None:
+    """pyatv waits 10 s for the reply, which never comes when the network is gone, and its
+    error would hide the one that ended the stream."""
+    try:
+        await asyncio.wait_for(_original_teardown(self, rtsp_session), GOODBYE)
+    except Exception as e:
+        log.info("Speaker did not confirm the end of the stream: %r", e)
 
 
 def _reset(self) -> None:
@@ -309,6 +337,9 @@ StreamContext.reset = _reset
 ControlClient._retransmit_lost_packets = _resend
 raop.open_source = _open_source
 StreamClient.send_audio = _send_audio
+StreamClient._stream_data = _stream_data
+AudioProtocol.error_received = _error_received
+RtspSession.teardown = _teardown
 
 
 def group_devices(devices) -> dict[str, list]:
@@ -420,7 +451,8 @@ async def stream_to(device, source: SpeakerAudio, volume: Volume) -> None:
         side = {0: "left", 1: "right", None: "stereo"}[source.channel]
         report("info", f'Streaming to "{device.name}" ({device.address}, {side})')
         await atv.stream.stream_file(source, metadata=await source.get_metadata())
-        raise ConnectionError(f"Connection to {device.address} ended")
+        raise ConnectionError(f"Connection to {device.address} ended"
+                              + (f": {source.error}" if source.error else "")) from source.error
     finally:
         volume.connected.discard(atv)
         await asyncio.gather(*atv.close(), return_exceptions=True)

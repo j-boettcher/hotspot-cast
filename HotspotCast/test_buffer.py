@@ -1,9 +1,14 @@
 """Tests buffering, clock drift, sync and device grouping without any hardware."""
-import array, asyncio, math
+import array, asyncio, errno, math, time
 from concurrent.futures import ProcessPoolExecutor
 from types import SimpleNamespace
+from unittest.mock import Mock
 
+import pyatv
 from pyatv.const import PairingRequirement
+from pyatv.protocols.raop.protocols import StreamContext
+from pyatv.protocols.raop.stream_client import StreamClient
+from pyatv.support.rtsp import RtspSession
 
 import hotspotcast
 from hotspotcast import FRAME_SIZE, RATE, LiveAudio, SpeakerAudio, Timeline, group_devices, stretch
@@ -238,6 +243,66 @@ async def selection():
     print("Selection ok")
 
 
+async def network_loss():
+    """The network disappears while streaming: reconnect soon and report the actual cause.
+
+    Uses pyatv's real stream client. Only the speaker is simulated: it never replies to TEARDOWN."""
+    loop, transports, closed = asyncio.get_running_loop(), [], []
+    receiver, _ = await loop.create_datagram_endpoint(asyncio.DatagramProtocol, local_addr=("127.0.0.1", 0))
+
+    async def nothing(*args, **kwargs):
+        pass
+
+    async def exchange(method, **kwargs):
+        if method == "TEARDOWN":
+            await asyncio.sleep(10)
+            raise TimeoutError("no response to TEARDOWN")
+
+    async def send_audio_packet(transport, header, audio):
+        transports.append(transport)
+        transport.sendto(header + audio)
+        return context.rtpseq, b""
+
+    rtsp = RtspSession(SimpleNamespace(remote_ip="127.0.0.1", local_ip="127.0.0.1"))
+    rtsp.exchange = exchange
+    context = StreamContext()
+    context.server_port = receiver.get_extra_info("sockname")[1]
+    client = StreamClient(rtsp, context, SimpleNamespace(
+        start_feedback=nothing, send_audio_packet=send_audio_packet, teardown=lambda: closed.append("protocol")), None)
+    client.control_client = SimpleNamespace(start=lambda address: None, close=lambda: closed.append("control"))
+    client.timing_server = SimpleNamespace(close=lambda: closed.append("timing"))
+
+    async def connect(*args, **kwargs):
+        return Mock(stream=Mock(stream_file=lambda source, metadata: client.send_audio(source, metadata)), close=lambda: set())
+
+    original, pyatv.connect = pyatv.connect, connect
+    original_report, hotspotcast.report = hotspotcast.report, lambda *args, **details: None
+    original_storage, hotspotcast.MemoryStorage = hotspotcast.MemoryStorage, lambda: SimpleNamespace(
+        get_settings=lambda device: asyncio.sleep(0, SimpleNamespace(
+            protocols=SimpleNamespace(airplay=SimpleNamespace()))))
+    try:
+        timeline = Timeline(LiveAudio())
+        timeline.speakers = 1
+        task = asyncio.create_task(hotspotcast.stream_to(
+            SimpleNamespace(name="S", address="127.0.0.1"), SpeakerAudio(timeline, None), hotspotcast.Volume(None)))
+        await asyncio.sleep(0.3)
+        assert transports and not task.done()
+        cause = OSError(errno.EADDRNOTAVAIL, "Can't assign requested address")
+        lost = time.monotonic()
+        transports[0].get_protocol().error_received(cause)
+        error = (await asyncio.gather(task, return_exceptions=True))[0]
+        seconds = time.monotonic() - lost
+        assert isinstance(error, ConnectionError) and error.__cause__ is cause, repr(error)
+        assert "Can't assign requested address" in str(error), error
+        assert seconds < 2, seconds
+        assert transports[0].is_closing() and {"protocol", "control", "timing"} <= set(closed), closed
+    finally:
+        pyatv.connect, hotspotcast.report = original, original_report
+        hotspotcast.MemoryStorage = original_storage
+        receiver.close()
+    print(f"Network loss ok ({seconds:.1f} s)")
+
+
 def run_drift(ppm):
     asyncio.run(drift(ppm, 1200 if ppm == 0 else 3600))
 
@@ -248,6 +313,7 @@ if __name__ == "__main__":
     asyncio.run(pausing())
     asyncio.run(reconnecting())
     asyncio.run(searching())
+    asyncio.run(network_loss())
     grouping()
     asyncio.run(selection())
     with ProcessPoolExecutor(3) as pool:
