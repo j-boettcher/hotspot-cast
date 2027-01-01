@@ -49,7 +49,7 @@ final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItem
         updateOutputMenu()
         updates.start()
         search()
-        observeOutputDevice { [weak self] in self?.stream?.outputDeviceChanged() }
+        observeOutputDevice { [weak self] in self?.stream?.restartCapture() }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil,
                                                           queue: .main) { [weak self] _ in self?.stream?.macDidWake() }
         if CommandLine.arguments.contains("--on") || defaults.bool(forKey: "autoStart") { turn(on: true) }

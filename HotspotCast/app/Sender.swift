@@ -129,7 +129,7 @@ final class Stream {
     /// After sleep, the connections and the capture may be dead without an error.
     func macDidWake() {
         try? input.fileHandleForWriting.write(contentsOf: Data("wake\n".utf8))
-        outputDeviceChanged()
+        restartCapture()
     }
 
     /// Hands the audio back to the Mac at once. The sender quits when its input closes.
@@ -144,7 +144,8 @@ final class Stream {
         DispatchQueue.global().asyncAfter(deadline: .now() + 8) { if process.isRunning { process.terminate() } }
     }
 
-    func outputDeviceChanged() {
+    /// After a change of the output device or its sample rate.
+    func restartCapture() {
         captureRestarts += 1
         let restart = captureRestarts
         // Right after waking up or switching, the output device may not be ready yet
@@ -184,6 +185,7 @@ final class Stream {
                                            playLocally: false, excludedApps: excludedApps) { [weak self] in
                     self?.end(L("No connection to the sender"))
                 }
+                capture.onRateChange = { [weak self] in self?.restartCapture() }
                 self.capture = capture
                 try startCapture()
             } catch { end("\(error)") }
