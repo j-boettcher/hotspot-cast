@@ -45,6 +45,12 @@ final class AudioCapture {
     var excludedApps: Set<String> { didSet { updateTap() } }
     private var description: CATapDescription?
     private var processListener: AudioObjectPropertyListenerBlock?
+    /// Called on the main thread when the output device switches to another sample rate: restart the capture then
+    var onRateChange: (() -> Void)?
+    private var output = AudioObjectID(kAudioObjectUnknown)
+    private var rateListener: AudioObjectPropertyListenerBlock?
+    private static let rateAddress = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyNominalSampleRate,
+        mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
     private let queue = DispatchQueue(label: "hotspotcast.audio", qos: .userInteractive)
     /// Writes to the socket. The capture itself must never wait for the sender, or macOS discards audio.
     private let writer = DispatchQueue(label: "hotspotcast.writer", qos: .userInteractive)
@@ -66,7 +72,7 @@ final class AudioCapture {
     }
 
     func start() throws {
-        let output: AudioObjectID = try readProperty(AudioObjectID(kAudioObjectSystemObject),
+        output = try readProperty(AudioObjectID(kAudioObjectSystemObject),
             kAudioHardwarePropertyDefaultOutputDevice, AudioObjectID(kAudioObjectUnknown))
         let uid = try readProperty(output, kAudioDevicePropertyDeviceUID, "" as CFString) as String
 
@@ -77,11 +83,6 @@ final class AudioCapture {
         try check(AudioHardwareCreateProcessTap(description, &tap), "Creating the tap")
         self.description = description
         processListener = AudioApps.observe { [weak self] in self?.updateTap() }
-
-        var streamFormat = try readProperty(tap, kAudioTapPropertyFormat, AudioStreamBasicDescription())
-        guard let sourceFormat = AVAudioFormat(streamDescription: &streamFormat),
-              let converter = AVAudioConverter(from: sourceFormat, to: targetFormat)
-        else { throw HotspotCastError(description: L("Audio format not supported")) }
 
         let configuration: [String: Any] = [
             kAudioAggregateDeviceNameKey: "HotspotCast",
@@ -96,17 +97,50 @@ final class AudioCapture {
         ]
         try check(AudioHardwareCreateAggregateDevice(configuration as CFDictionary, &device),
                   "Creating the capture device")
+
+        // Observe before reading the rate, so that no change is missed
+        let outputRate = try readProperty(output, kAudioDevicePropertyNominalSampleRate, Float64(0))
+        observeRate(outputRate)
+        // The capture device runs at the rate of the output device. The tap may report a different one.
+        var streamFormat = try readProperty(tap, kAudioTapPropertyFormat, AudioStreamBasicDescription())
+        let tapRate = streamFormat.mSampleRate
+        let deviceRate = try readProperty(device, kAudioDevicePropertyNominalSampleRate, Float64(0))
+        if deviceRate > 0 { streamFormat.mSampleRate = deviceRate }
+        guard let sourceFormat = AVAudioFormat(streamDescription: &streamFormat),
+              let converter = AVAudioConverter(from: sourceFormat, to: targetFormat)
+        else { throw HotspotCastError(description: L("Audio format not supported")) }
+
         try check(AudioDeviceCreateIOProcIDWithBlock(&ioProc, device, queue) { [weak self] _, input, time, _, _ in
             self?.checkForLoss(time.pointee, input, sourceFormat)
             self?.process(input, sourceFormat, converter)
         }, "Preparing the capture")
         try check(AudioDeviceStart(device, ioProc), "Starting the capture")
-        logMessage("Capturing: \(uid), \(Int(sourceFormat.sampleRate)) Hz, \(sourceFormat.channelCount) channels")
+        logMessage("Capturing: \(uid), \(Int(sourceFormat.sampleRate)) Hz, \(sourceFormat.channelCount) channels "
+                   + "(output \(Int(outputRate)) Hz, tap \(Int(tapRate)) Hz)")
+    }
+
+    private func observeRate(_ rate: Float64) {
+        let output = self.output
+        let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+            guard let self, self.rateListener != nil, self.output == output,
+                  let new = try? readProperty(output, kAudioDevicePropertyNominalSampleRate, rate), new != rate
+            else { return }
+            logMessage("Sample rate changed from \(Int(rate)) to \(Int(new)) Hz")
+            self.onRateChange?()
+        }
+        rateListener = listener
+        var address = Self.rateAddress
+        AudioObjectAddPropertyListenerBlock(output, &address, .main, listener)
     }
 
     func stop() {
         if let processListener { AudioApps.stopObserving(processListener) }
         processListener = nil
+        if let rateListener {
+            var address = Self.rateAddress
+            AudioObjectRemovePropertyListenerBlock(output, &address, .main, rateListener)
+        }
+        rateListener = nil
         description = nil
         if device != kAudioObjectUnknown {
             AudioDeviceStop(device, ioProc)
@@ -255,6 +289,7 @@ final class CaptureApp: NSObject, NSApplicationDelegate {
             disconnectSource = source
             let capture = AudioCapture(socket: fd, playLocally: arguments.contains("--local"),
                                        excludedApps: excluded) { NSApp.terminate(nil) }
+            capture.onRateChange = { [weak self] in self?.restart() }
             self.capture = capture
             try capture.start()
         } catch {
@@ -265,9 +300,13 @@ final class CaptureApp: NSObject, NSApplicationDelegate {
 
         observeOutputDevice { [weak self] in
             logMessage("Output device changed")
-            self?.capture?.stop()
-            do { try self?.capture?.start() } catch { logMessage("Error: \(error)"); NSApp.terminate(nil) }
+            self?.restart()
         }
+    }
+
+    private func restart() {
+        capture?.stop()
+        do { try capture?.start() } catch { logMessage("Error: \(error)"); NSApp.terminate(nil) }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
